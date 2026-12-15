@@ -17,12 +17,32 @@ initialize:
 
     sti ; The CPU is now initialized, enable interrupts again
 
-print:
-    mov ah, 0x0E ; BIOS Teletype Output function
-    mov al, 'H' ; Character to print
-    mov bh, 0 ; Page number
-    mov BL, 0xFF ; Color, only applicable in graphics mode but let's just do white to be safe
-    int 0x10 ; The interrupt, like a syscall
+program: ; General execution
+    mov cx, 15
+    lea si, message
+    call print
+    jmp halt
+print: ; REQUIRES: cx (length), si (address)
+    dec cx
+    .print_loop:
+        mov ah, 0x0E ; BIOS Teletype Output function
+        push si
+        add si, cx ; Offset is cx, we're printing backwards for now
+        mov al, [si] ; Character to print
+        mov bh, 0 ; Page number
+        mov bl, 0xFF ; Color, only applicable in graphics mode but let's just do white to be safe
+        int 0x10 ; The interrupt, like a syscall
+        
+        pop si
+        dec cx
+        jnl .print_loop
+    ret
+
+halt:
+    hlt
+
+message:
+    db "Hello, world!!!"
 
 times 510 - ($ - $$) db 0 ; Pad the binary until it reaches 510 bytes
 db 0x55 ; Then add these two bytes to make it bootable
