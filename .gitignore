@@ -5,6 +5,9 @@
 *.o
 *.elf
 *.iso
+# Checked-in firmware for the browser emulator
+!/src/website/emulator/*.bin
+node_modules/
 
 # Debugging artifacts
 *.log

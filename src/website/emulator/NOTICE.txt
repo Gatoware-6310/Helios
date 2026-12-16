@@ -1,0 +1,10 @@
+v86 0.5.494 — BSD 2-Clause (see LICENSE-v86).
+Project and corresponding source: https://github.com/copy/v86
+NPM release: https://www.npmjs.com/package/v86/v/0.5.494
+
+SeaBIOS and VGA BIOS binaries are from the v86 project:
+https://github.com/copy/v86/tree/master/bios
+SeaBIOS corresponding source and license information:
+https://github.com/coreboot/seabios
+VGA BIOS source and build information:
+https://github.com/copy/v86/tree/master/bios
