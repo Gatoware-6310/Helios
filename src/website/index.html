@@ -1,9 +1,97 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Helios | gatoware.xyz</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="helios.css"></head>
-<body><header><a class="cotton-candy-text" id="href-logo" href="https://gatoware.xyz">gatoware.xyz</a><ul><li><a class="cotton-candy-text-hover" data-text="Atlas" href="https://gatoware.xyz/atlas">Atlas</a></li><li><a class="cotton-candy-text-hover" data-text="GatoLang" href="https://gatoware.xyz/gatolang">GatoLang</a></li><li><a class="cotton-candy-text-hover" data-text="MDG" href="https://gatoware.xyz/mdg">MDG</a></li><li><a class="cotton-candy-text-hover" data-text="Synapse" href="https://gatoware.xyz/synapse">Synapse</a></li><li><a class="cotton-candy-text-hover" data-text="Prometheus" href="https://gatoware.xyz/prometheus-lite">Prometheus</a></li></ul><hr></header>
-<main class="helios"><div class="toolbar"><h1 class="cotton-candy-text">Helios</h1><span id="status" role="status">System off</span><button id="load">Load system</button></div>
-<div class="boot-options" role="group" aria-label="BIOS configuration"><label><input type="checkbox" id="extended-disk" checked> Extended disk support</label><label><input type="checkbox" id="disk-reads" checked> Disk reads</label><span id="config-note">Applies on boot</span></div>
-<div id="viewport" tabindex="0" aria-label="Helios console. Click and type."><div id="screen"><div></div><canvas style="display:none"></canvas></div><div id="boot-message">System off</div></div>
-<div id="keyboard" role="group" aria-label="Virtual keyboard"></div>
-</main>
-<script src="emulator/libv86.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Helios | gatoware.xyz</title>
+        <link rel="stylesheet" href="style.css" />
+        <link rel="stylesheet" href="helios.css" />
+    </head>
+    <body>
+        <header>
+            <a
+                class="cotton-candy-text"
+                id="href-logo"
+                href="https://gatoware.xyz"
+                >gatoware.xyz</a
+            >
+            <ul>
+                <li>
+                    <a
+                        class="cotton-candy-text-hover"
+                        data-text="Atlas"
+                        href="https://gatoware.xyz/atlas"
+                        >Atlas</a
+                    >
+                </li>
+                <li>
+                    <a
+                        class="cotton-candy-text-hover"
+                        data-text="GatoLang"
+                        href="https://gatoware.xyz/gatolang"
+                        >GatoLang</a
+                    >
+                </li>
+                <li>
+                    <a
+                        class="cotton-candy-text-hover"
+                        data-text="MDG"
+                        href="https://gatoware.xyz/mdg"
+                        >MDG</a
+                    >
+                </li>
+                <li>
+                    <a
+                        class="cotton-candy-text-hover"
+                        data-text="Synapse"
+                        href="https://gatoware.xyz/synapse"
+                        >Synapse</a
+                    >
+                </li>
+                <li>
+                    <a
+                        class="cotton-candy-text-hover"
+                        data-text="Prometheus"
+                        href="https://gatoware.xyz/prometheus-lite"
+                        >Prometheus</a
+                    >
+                </li>
+            </ul>
+            <hr />
+        </header>
+        <main class="helios">
+            <div class="toolbar">
+                <h1 class="cotton-candy-text">Helios</h1>
+                <span id="status" role="status">System off</span
+                ><button id="load">Load system</button>
+            </div>
+            <div
+                class="boot-options"
+                role="group"
+                aria-label="BIOS configuration"
+            >
+                <label
+                    ><input type="checkbox" id="extended-disk" checked />
+                    Extended disk support</label
+                ><label
+                    ><input type="checkbox" id="disk-reads" checked /> Disk
+                    reads</label
+                ><span id="config-note">Applies on boot</span>
+            </div>
+            <div
+                id="viewport"
+                tabindex="0"
+                aria-label="Helios console. Click and type."
+            >
+                <div id="screen">
+                    <div></div>
+                    <canvas style="display: none"></canvas>
+                </div>
+                <div id="boot-message">System off</div>
+            </div>
+            <div id="keyboard" role="group" aria-label="Virtual keyboard"></div>
+        </main>
+        <script src="emulator/libv86.js"></script>
+        <script src="app.js"></script>
+    </body>
+</html>
