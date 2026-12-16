@@ -286,7 +286,7 @@ async function start() {
             extendedDisk.disabled = false;
             diskReads.disabled = false;
             message.hidden = true;
-            status.textContent = 'Running';
+            status.textContent = '';
             labels();
             updateConfig();
             fit();
