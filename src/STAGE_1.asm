@@ -121,7 +121,7 @@ boot_drive:
     db 0 ; Define a single byte variable in memory to store the boot drive number
 
 message:
-    db "Helios | STAGE 1", 10, 13, 0 ; This is "Helios | STAGE 1\n\r\0"
+    db "Helios | Stage 1", 10, 13, 0 ; This is "Helios | Stage 1\n\r\0"
 disk_error:
     db "There was an error! Extended disks may not be supported.", 10, 13, 0
 disk_read_error:
