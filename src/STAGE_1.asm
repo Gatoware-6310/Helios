@@ -39,7 +39,19 @@ handoff: ; Get to stage 2
     jz .error
 
     .continue: ; Fall through to here if none of those error'd
-        jmp halt
+        mov ah, 0x42 ; Extended disk reads
+        mov dl, [boot_drive] ; Boot drive
+        lea si, disk_address_packet ; Address to disk_address_packet
+        ; ds should already be initialized
+        int 0x13 ; Disk services "syscall"
+
+        jc .error ; Print and halt if there was an error
+        
+        ; Prepare to say goodbye to stage 1!
+        mov dl, [boot_drive] ; Restore this
+        lea ax, print ; Let's give stage 2 the address to our print utility (temporary?)
+
+        jmp 0x0000:0x7E00 ; Perform a far jump to stage 2 :)
 
 
     .error:
@@ -76,7 +88,16 @@ boot_drive:
 message:
     db "Helios | STAGE 1", 10, 13, 0 ; This is "Helios | STAGE 1\n\r\0"
 disk_error:
-    db "Extended disk services are not supported! Aborting...", 0
+    db "There was an error!", 10, 13, 0
+
+align 4
+disk_address_packet:
+    db 0x10 ; PACKET SIZE
+    db 0x00 ; RESERVED
+    dw 0x0004 ; READ 4 SECTORS
+    dw 0x7E00 ; DESTINATION OFFSET
+    dw 0x0000 ; DESTINATION SEGMENT (0x7E00 is still in the first 64kib of ram so this is fine)
+    dq 0x0000000000000001 ; STARTING LBA (we're starting at the first one)
 
 times 510 - ($ - $$) db 0 ; Pad the binary until it reaches 510 bytes
 db 0x55 ; Then add these two bytes to make it bootable

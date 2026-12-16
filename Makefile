@@ -4,6 +4,9 @@ QEMU = qemu-system-i386
 SRC = src
 BUILD = build
 
+STAGE2_SECTORS = 4
+STAGE2_SIZE = $(shell expr $(STAGE2_SECTORS) \* 512)
+
 .PHONY: all run clean
 
 all: $(BUILD)/helios.img
@@ -14,10 +17,17 @@ $(BUILD):
 $(BUILD)/stage1.bin: $(SRC)/STAGE_1.asm | $(BUILD)
 	$(ASM) -f bin $< -o $@
 
-$(BUILD)/helios.img: $(BUILD)/stage1.bin
-	cp $< $@
+$(BUILD)/stage2.bin: $(SRC)/STAGE_2.asm | $(BUILD)
+	$(ASM) -f bin $< -o $@
+	@test $$(stat -c%s $@) -le $(STAGE2_SIZE) || \
+		{ echo "Error: Stage 2 exceeds $(STAGE2_SIZE) bytes"; rm -f $@; exit 1; }
+	truncate -s $(STAGE2_SIZE) $@
+
+$(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin
+	cat $^ > $@
 
 run: all
 	$(QEMU) -drive format=raw,file=$(BUILD)/helios.img -display gtk
+
 clean:
 	rm -rf $(BUILD)
