@@ -223,10 +223,8 @@ function selectedImage() {
 function updateConfig() {
     configNote.textContent =
         ready && selectedImage() !== currentImage
-            ? 'Changed — reboot to apply'
-            : !ready
-              ? 'Applies on boot'
-              : 'Applies on reboot';
+            ? 'Reboot to apply changes!'
+            : '';
 }
 extendedDisk.addEventListener('change', updateConfig);
 diskReads.addEventListener('change', updateConfig);
