@@ -7,4 +7,4 @@ Install NASM and QEMU, then run `make run`.
 
 ## Browser demo
 
-The website lives in `src/website`. See the [website README](src/website/README.md) for local build and deployment instructions.
+Go to https://gatoware-6310.github.io/Helios/!
