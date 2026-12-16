@@ -45,7 +45,7 @@ handoff: ; Get to stage 2
         ; ds should already be initialized
         int 0x13 ; Disk services "syscall"
 
-        jc .error ; Print and halt if there was an error
+        jc .disk_read_error ; Print and halt if there was an error
         
         ; Prepare to say goodbye to stage 1!
         mov dl, [boot_drive] ; Restore this
@@ -53,6 +53,19 @@ handoff: ; Get to stage 2
 
         jmp 0x0000:0x7E00 ; Perform a far jump to stage 2 :)
 
+    .disk_read_error:
+        push ax
+
+        lea si, disk_read_error ; We load the specific error message here
+        call print ; Print!
+
+        pop ax
+        call get_error ; Get the error code
+
+        mov si, di ; Put the thingy in the buffer
+        call print
+
+        jmp halt
 
     .error:
         lea si, disk_error
@@ -63,6 +76,8 @@ handoff: ; Get to stage 2
 halt:
     hlt
     jmp halt
+
+; UTILS
 
 print: ; REQUIRES: si (address)
     .print_loop:
@@ -82,13 +97,35 @@ print: ; REQUIRES: si (address)
     .finish:
         ret
 
+get_error: ; Quotient: al
+    lea di, error_code
+    add di, 3 ; Put the address of the last byte of the memory address (null terminator)
+    mov bl, 10 ; Set the divisor
+
+    .loop:
+        dec di ; Decrement the memory address
+        xor ah, ah ; Clear the remainder before dividing
+        
+        div bl ; Divide, quotient is AL
+        add ah, '0' ; Convert the remainder to a digit
+        mov [di], ah ; Write the digit to the output buffer
+        test al, al
+        jnz .loop ; If the quotient isn't zero, loop
+
+    ret       
+
+error_code:
+    dd 0
+
 boot_drive:
     db 0 ; Define a single byte variable in memory to store the boot drive number
 
 message:
     db "Helios | STAGE 1", 10, 13, 0 ; This is "Helios | STAGE 1\n\r\0"
 disk_error:
-    db "There was an error!", 10, 13, 0
+    db "There was an error! Extended disks may not be supported.", 10, 13, 0
+disk_read_error:
+    db "There was an error with disk reading! Error code: ", 0
 
 align 4
 disk_address_packet:
