@@ -1,23 +1,79 @@
 bits 16
 org 0x7E00
 
+E820_buffer equ 0xE000
+E820_buffer_len equ 0x1000
+E820_max_entries equ E820_buffer_len / 24
+
 start:
-    ; ax should still have the address
+    ; ax should still have the address to the print function
     mov [print], ax ; Save the address to print
     mov [boot_drive], dl ; Save the boot drive
     lea si, message
     call [print]
 
+    xor ax, ax ; Prepare the extra segment register
+    mov es, ax
+
+    mov di, E820_buffer
+
+    xor ebx, ebx ; Continuation token
+    get_map:
+        mov eax, 0xE820 ; Select the memory map function (we're using 32 bit registers)
+        mov ecx, 24 ; Maximum length of a memory map entry
+        mov edx, 0x534D4150 ; SMAP signature, we have to verify this is the same after calling
+        
+        mov dword [es:di + 20], 1 ; Always add the "valid" bit at the very end for compatibility
+        int 0x15 ; The interrupt will overwrite that compatibility thing if it can
+        
+        jc .failure_error ; Jump if the carry flag is set (meaning E820 failed)
+        
+        cmp eax, 0x534D4150 ; Make sure the smap flag is correct
+        jne .smap_error
+
+        add di, 24 ; Increment di to prepare for the next call
+
+        test ebx, ebx ; Loop if the continuation token is zero
+        jnz get_map
+
+        jmp forever ; Fall through and skip the errors, go to the next task
+
+        .failure_error:
+            lea si, e820_failure ; Tell the user what went wrong
+            call [print]
+
+            lea si, warning ; Tell the user that we won't be moving to stage 3
+            call [print]
+            jmp forever
+        .smap_error:
+            lea si, smap_failure
+            call [print]
+
+            lea si, warning
+            call [print] 
+            jmp forever
+            ; Fall through
+
     forever:
-        mov ah, 0x00 ; Read a key (blocking)
-        int 0x16 ; Keyboard services
-
-        mov [curr_char], al
-        lea si, curr_char
+        lea si, print_message ; Print this before going forever
         call [print]
-        jmp forever
 
+        .loop:
+            mov ah, 0x00 ; Read a key (blocking)
+            int 0x16 ; Keyboard services
 
+            cmp ah, 0x1C ; This is the hardware code for enter, we should print \n\r if we get this
+            jne .skip
+            
+            lea si, newline
+            call [print]
+            jmp .loop
+
+            .skip:
+                mov [curr_char], al
+                lea si, curr_char
+                call [print]
+                jmp .loop
 
 print:
     dw 0
@@ -29,4 +85,14 @@ boot_drive:
     db 0
 
 message:
-    db "Helios | Stage 2", 10, 13, "HELLO FROM STAGE 2!!!! Try Typing something!", 10, 13, 0
+    db "Helios | Stage 2", 10, 13, "HELLO FROM STAGE 2!!!!", 10, 13, 0
+e820_failure:
+    db "E820 failed or is unsupported!", 10, 13, 0
+smap_failure:
+    db "An invalid SMAP signature was returned!", 10, 13, 0
+warning:
+    db "Helios will not attempt to get to stage 3.", 10, 13, 0
+print_message:
+    db "Try Typing something!", 10, 13, 0
+newline:
+    db 10, 13, 0
