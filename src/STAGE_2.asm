@@ -58,6 +58,10 @@ start:
         lea si, print_message ; Print this before going forever
         call [print]
 
+        lea si, test_message
+        mov cx, 11
+        call print_with_len
+
         .loop:
             mov ah, 0x00 ; Read a key (blocking)
             int 0x16 ; Keyboard services
@@ -77,6 +81,27 @@ start:
 
 print:
     dw 0
+
+print_with_len: ; Requires: cx as the length, si as the address
+    mov ah, 0x0E ; BIOS Teletype Output function
+    mov al, [si] ; Character to print
+
+    test cx, cx ; Make sure the length isn't 0, jump back if so
+    jz .done
+
+    mov bh, 0 ; Page number
+    mov bl, 0xFF ; Color
+    int 0x10 ; Video services
+
+    dec cx ; Decrement the counter
+    inc si ; Increment the address to print the next character
+    jmp print_with_len ; Loop
+
+    .done:
+        ret
+
+test_message:
+    db "Hello! test"
 
 curr_char:
     dw 0 ; 2 bytes
