@@ -27,13 +27,7 @@ handoff: ; Get to stage 2
     mov dl, [boot_drive] ; Make sure we support extended disks
     mov ah, 0x41
     mov bx, 0x55AA
-%ifdef DEMO_NO_EXTENDED_DISK
-    ; Demo only: emulate BIOS EDD probe failure instead of calling BIOS.
-    mov ah, 0x01
-    stc
-%else
     int 0x13
-%endif
 
     ; Check that everything matches up
     jc .error ; Check the carry flag (must be 0)
@@ -49,13 +43,7 @@ handoff: ; Get to stage 2
         mov dl, [boot_drive] ; Boot drive
         lea si, disk_address_packet ; Address to disk_address_packet
         ; ds should already be initialized
-%ifdef DEMO_DISK_READ_ERROR
-        ; Demo only: emulate a BIOS disk controller failure (AH = 20h, CF = 1).
-        mov ah, 0x20
-        stc
-%else
         int 0x13 ; Disk services "syscall"
-%endif
 
         jc .disk_read_error ; Print and halt if there was an error
         

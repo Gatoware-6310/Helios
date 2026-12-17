@@ -213,11 +213,15 @@ viewport.addEventListener('focus', () => vm?.keyboard_set_status?.(true));
 viewport.addEventListener('blur', () => vm?.keyboard_set_status?.(false));
 const extendedDisk = $('extended-disk'),
     diskReads = $('disk-reads'),
+    smap = $('smap'),
+    e820 = $('e820'),
     configNote = $('config-note');
 let currentImage = null;
 function selectedImage() {
     if (!extendedDisk.checked) return 'helios-no-edd.img';
     if (!diskReads.checked) return 'helios-read-error.img';
+    if (!smap.checked) return 'helios-smap-error.img';
+    if (!e820.checked) return 'helios-e820-error.img';
     return 'helios.img';
 }
 function updateConfig() {
@@ -228,6 +232,8 @@ function updateConfig() {
 }
 extendedDisk.addEventListener('change', updateConfig);
 diskReads.addEventListener('change', updateConfig);
+smap.addEventListener('change', updateConfig);
+e820.addEventListener('change', updateConfig);
 async function start() {
     if (busy) return;
     const image = selectedImage();
@@ -245,6 +251,8 @@ async function start() {
     load.disabled = true;
     extendedDisk.disabled = true;
     diskReads.disabled = true;
+    smap.disabled = true;
+    e820.disabled = true;
     status.textContent = 'Loading…';
     message.textContent = 'Loading system…';
     message.hidden = false;
@@ -285,6 +293,8 @@ async function start() {
             load.textContent = 'Reboot';
             extendedDisk.disabled = false;
             diskReads.disabled = false;
+            smap.disabled = false;
+            e820.disabled = false;
             message.hidden = true;
             status.textContent = '';
             labels();
@@ -307,6 +317,8 @@ function fail(error) {
     load.disabled = false;
     extendedDisk.disabled = false;
     diskReads.disabled = false;
+    smap.disabled = false;
+    e820.disabled = false;
     load.textContent = 'Retry';
     status.textContent = 'Error';
     message.hidden = false;

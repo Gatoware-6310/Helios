@@ -57,6 +57,8 @@ for (const name of [
     'helios.img',
     'helios-no-edd.img',
     'helios-read-error.img',
+    'helios-smap-error.img',
+    'helios-e820-error.img',
 ]) {
     const image = await readFile(join(output, name));
     if (
