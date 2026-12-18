@@ -52,7 +52,19 @@ start:
             lea si, warning
             call [print] 
             jmp forever
-            ; Fall through
+
+        ; Check if the A20 line is enabled
+
+        cmp al, 1
+        je 
+
+        .a20_error:
+            lea si, a20_failure
+            call [print]
+
+        .enabled:
+            lea si, a20_enabled
+            call [print]
 
     forever:
         lea si, print_message ; Print this before going forever
@@ -113,6 +125,10 @@ message:
     db "Helios | Stage 2", 10, 13, "HELLO FROM STAGE 2!!!!", 10, 13, 0
 e820_failure:
     db "E820 failed or is unsupported!", 10, 13, 0
+a20_failure:
+    db "A20 failed or is unsupported!", 10, 13, 0
+a20_enabled:
+    db "A20 was already enabled!", 10, 13, 0
 smap_failure:
     db "An invalid SMAP signature was returned!", 10, 13, 0
 warning:
