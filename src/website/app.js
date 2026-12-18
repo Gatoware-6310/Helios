@@ -216,17 +216,17 @@ const extendedDisk = $('extended-disk'),
     smap = $('smap'),
     e820 = $('e820'),
     configNote = $('config-note');
-let currentImage = null;
-function selectedImage() {
-    if (!extendedDisk.checked) return 'helios-no-edd.img';
-    if (!diskReads.checked) return 'helios-read-error.img';
-    if (!smap.checked) return 'helios-smap-error.img';
-    if (!e820.checked) return 'helios-e820-error.img';
-    return 'helios.img';
+let currentBios = null;
+function selectedBios() {
+    if (!extendedDisk.checked) return 'demo-bios/seabios-no-edd.bin';
+    if (!diskReads.checked) return 'demo-bios/seabios-read-error.bin';
+    if (!e820.checked) return 'demo-bios/seabios-e820-error.bin';
+    if (!smap.checked) return 'demo-bios/seabios-smap-error.bin';
+    return 'emulator/seabios.bin';
 }
 function updateConfig() {
     configNote.textContent =
-        ready && selectedImage() !== currentImage
+        ready && selectedBios() !== currentBios
             ? 'Reboot to apply changes!'
             : '';
 }
@@ -236,8 +236,8 @@ smap.addEventListener('change', updateConfig);
 e820.addEventListener('change', updateConfig);
 async function start() {
     if (busy) return;
-    const image = selectedImage();
-    if (ready && image === currentImage) {
+    const bios = selectedBios();
+    if (ready && bios === currentBios) {
         vm.restart();
         vm.run();
         caps = false;
@@ -267,7 +267,7 @@ async function start() {
             document.createElement('canvas'),
         );
         screen.lastElementChild.style.display = 'none';
-        const response = await fetch(image);
+        const response = await fetch('helios.img');
         if (!response.ok) throw new Error('Disk image unavailable');
         const disk = new Uint8Array(16 * 1024 * 1024);
         disk.set(new Uint8Array(await response.arrayBuffer()));
@@ -276,7 +276,7 @@ async function start() {
             memory_size: 32 * 1024 * 1024,
             vga_memory_size: 2 * 1024 * 1024,
             screen_container: screen,
-            bios: { url: 'emulator/seabios.bin' },
+            bios: { url: bios },
             vga_bios: { url: 'emulator/vgabios.bin' },
             hda: { buffer: disk.buffer },
             boot_order: 0x132,
@@ -284,7 +284,7 @@ async function start() {
             disable_mouse: true,
         });
         vm.add_listener('emulator-ready', () => {
-            currentImage = image;
+            currentBios = bios;
             ready = true;
             busy = false;
             caps = false;
