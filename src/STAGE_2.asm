@@ -3,7 +3,10 @@ org 0x7E00
 
 E820_buffer equ 0xE000
 E820_buffer_len equ 0x1000
-E820_max_entries equ E820_buffer_len / 24
+E820_max_entries equ E820_buffer_len / 24 ; TODO: implement
+
+CODE_SEGMENT equ gdt_code_descriptor - gdt_start
+DATA_SEGMENT equ gdt_data_descriptor - gdt_start
 
 start:
     ; ax should still have the address to the print function
@@ -80,12 +83,22 @@ start:
 
         .already_enabled:
             lea si, a20_enabled
-            call [print]
+            call [print] ; And fall through
         .enabled:
-            ; TODO: Add the GDT
-            
+            lea si, protected_mode_message
+            call [print] ; Warn the user
 
-        jmp forever ; Fall through and skip the errors, go to the next task
+            cli ; Disable interrupts to prepare to enter 32 bit protected mode, we'll use the IDT instead of the IVT now that we're going into protected mode
+            lgdt [gdt_pointer] ; Load the GDT
+
+            ; Safely enable protected mode by setting bit 0 of cr0
+            mov eax, cr0
+            or eax, 1
+            mov cr0, eax
+            
+            jmp CODE_SEGMENT:protected_mode ; Jump! Both descriptors cover the entire address space so this is fine.
+
+        jmp forever ; Jump to skip the errors as a good practice, it shouldn't be possible to reach this point in regular execution though
 
         .failure_error:
             lea si, e820_failure ; Tell the user what went wrong
@@ -186,5 +199,48 @@ warning:
 print_message:
     db 13, 10, "Try Typing something!", 13, 10, 13, 10, 0
 
+protected_mode_message:
+    db 13, 10, "NOW ENTERING 32 BIT PROTECTED MODE...", 13, 10, 13, 10, 0
+
 newline:
     db 13, 10, 0
+
+
+
+align 8
+gdt_start:
+    dq 0x0000000000000000 ; Null descriptor
+gdt_code_descriptor:
+    ; Code descriptor
+    dw 0xFFFF ; Limit bits 0-15
+    dw 0x0000 ; Base bits 0-15
+    db 0x00 ; Base bits 16-23
+    db 10011010b ; Access byte (0x9A, present and readable/executable)
+    db 11001111b ; Flags (4kib granularity, 32 bit protected mode, no long mode) and upper 4 bits of the limit
+    db 0x00 ; Base bits 24 - 31
+
+gdt_data_descriptor:
+    ; Data descriptor
+    dw 0xFFFF ; Limit bits 0-15
+    dw 0x0000 ; Base bits 0-15
+    db 0x00 ; Base bits 16-23
+    db 10010010b ; Access byte (0x92, present, data descriptor and readable/writeable)
+    db 11001111b ; Flags (4kib granularity, 32 bit protected mode, no long mode) and upper 4 bits of the limit
+    db 0x00 ; Base bits 24 - 31
+gdt_end: ; For easier calculations
+
+gdt_pointer:
+    dw gdt_end - gdt_start - 1
+    dd gdt_start
+
+bits 32
+protected_mode:
+    mov ax, DATA_SEGMENT ; Initialize all the segment registers with the pointer to the data descriptor in the GDT
+    mov ds, ax
+    mov es, ax
+    mov ss, ax
+    mov fs, ax
+    mov gs, ax
+
+    mov esp, 0x7C00 ; Initialize the 32 bit stack
+    jmp $ ; Make sure we stay here forever for now
