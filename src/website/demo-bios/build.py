@@ -72,6 +72,9 @@ def build(output, archive=None):
             path.write_text(original.replace(anchor, replacement, 1))
             try:
                 run("make", "clean", cwd=source)
+                # SeaBIOS 1.16.2 creates its output directories during Kconfig.
+                # Prepare them and autoconf.h before parallel compilation.
+                run("make", "-j1", "PYTHON=python3", "out/autoconf.h", cwd=source)
                 run("make", "-j" + str(min(4, os.cpu_count() or 1)),
                     "PYTHON=python3", "EXTRAVERSION=-helios-demo-" + name, cwd=source)
                 bios = source / "out/bios.bin"
