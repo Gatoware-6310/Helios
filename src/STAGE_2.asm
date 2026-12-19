@@ -53,10 +53,18 @@ start:
             call [print] 
             jmp forever
 
-        ; Check if the A20 line is enabled
+        mov ah, 0x24 ; A20 management
+        mov al, 0x02 ; Query status
+        int 0x15 ; int!
 
+        jc .a20_error ; Jump if there's a problem immediately
+
+        test ah, ah ; Make sure the error code is zero, jump if not
+        jnz .a20_error
+
+        ; Check if the A20 line is enabled
         cmp al, 1
-        je 
+        je enabled
 
         .a20_error:
             lea si, a20_failure

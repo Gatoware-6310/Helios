@@ -61,6 +61,7 @@ handoff: ; Get to stage 2
 
         pop ax
         mov al, ah ; BIOS status is in AH; get_error converts AL
+        lea si, error_code
         call get_error ; Get the error code
 
         mov si, di ; Put the thingy in the buffer
@@ -98,8 +99,7 @@ print: ; REQUIRES: si (address)
     .finish:
         ret
 
-get_error: ; Quotient: al
-    lea di, error_code
+get_error: ; Quotient: al, error code buffer: si
     add di, 3 ; Put the address of the last byte of the memory address (null terminator)
     mov bl, 10 ; Set the divisor
 
