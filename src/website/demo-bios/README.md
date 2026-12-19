@@ -1,6 +1,4 @@
-# Demo-only BIOS fault injection
-
-**Disclaimer: This directory is only for the website demonstration. It is not part of the Helios bootloader, has nothing to do with its implementation, and is not required to build or run Helios on real hardware.** The ROMs here are test firmware, not production BIOS firmware.
+# BIOS fault injection
 
 The website always boots the exact same unmodified `helios.img`. Turning off a checkbox selects a modified SeaBIOS ROM, not a different disk image. With all options enabled, the original v86 SeaBIOS ROM is used.
 
