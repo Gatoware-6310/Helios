@@ -50,6 +50,8 @@ handoff: ; Get to stage 2
         ; Prepare to say goodbye to stage 1!
         mov dl, [boot_drive] ; Restore this
         lea ax, print ; Let's give stage 2 the address to our print utility (temporary?)
+        push ax ; Save that
+        lea ax, get_error ; Then give it get_error
 
         jmp 0x0000:0x7E00 ; Perform a far jump to stage 2 :)
 
@@ -60,8 +62,8 @@ handoff: ; Get to stage 2
         call print ; Print!
 
         pop ax
-        mov al, ah ; BIOS status is in AH; get_error converts AL
-        lea si, error_code
+        mov al, ah ; BIOS status is in AH, get_error converts AL
+        lea di, error_code ; Put the buffer
         call get_error ; Get the error code
 
         mov si, di ; Put the thingy in the buffer
@@ -73,7 +75,6 @@ handoff: ; Get to stage 2
         lea si, disk_error
         call print
         jmp halt
-
 
 halt:
     hlt
@@ -99,7 +100,7 @@ print: ; REQUIRES: si (address)
     .finish:
         ret
 
-get_error: ; Quotient: al, error code buffer: si
+get_error: ; Quotient: al, error code buffer: di
     add di, 3 ; Put the address of the last byte of the memory address (null terminator)
     mov bl, 10 ; Set the divisor
 

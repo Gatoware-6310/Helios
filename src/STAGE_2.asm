@@ -7,6 +7,8 @@ E820_max_entries equ E820_buffer_len / 24
 
 start:
     ; ax should still have the address to the print function
+    mov [get_error], ax ; Save the address to get_error
+    pop ax ; Pop the print address back into ax
     mov [print], ax ; Save the address to print
     mov [boot_drive], dl ; Save the boot drive
     lea si, message
@@ -36,6 +38,53 @@ start:
         test ebx, ebx ; Loop if the continuation token is zero
         jnz get_map
 
+
+        mov ah, 0x24 ; A20 management
+        mov al, 0x02 ; Query status
+        int 0x15 ; int!
+
+        jc .a20_error ; Jump if there's a problem immediately
+
+        test ah, ah ; Make sure the error code is zero, jump if not
+        jnz .a20_error
+
+        ; Check if the A20 line is enabled
+        cmp al, 1
+        je .already_enabled
+
+        ; Enable it
+        mov ah, 0x24
+        mov al, 0x01 ; Enable A20
+        int 0x15
+
+        jc .a20_error ; Check for errors
+        test ah, ah
+        jnz .a20_error
+
+        jmp .enabled
+
+        .a20_error:
+            lea si, a20_failure ; Print the prefix's prefix
+            call [print]
+
+            lea si, error_code_message
+            call [print] ; Print the prefix
+
+            mov al, ah ; Put the byte we're converting
+            lea di, error_code ; Put the buffer
+            call [get_error] ; Convert
+
+            mov si, di ; Same routine as before
+            call [print]
+            jmp forever
+
+        .already_enabled:
+            lea si, a20_enabled
+            call [print]
+        .enabled:
+            ; TODO: Add the GDT
+            
+
         jmp forever ; Fall through and skip the errors, go to the next task
 
         .failure_error:
@@ -52,27 +101,6 @@ start:
             lea si, warning
             call [print] 
             jmp forever
-
-        mov ah, 0x24 ; A20 management
-        mov al, 0x02 ; Query status
-        int 0x15 ; int!
-
-        jc .a20_error ; Jump if there's a problem immediately
-
-        test ah, ah ; Make sure the error code is zero, jump if not
-        jnz .a20_error
-
-        ; Check if the A20 line is enabled
-        cmp al, 1
-        je enabled
-
-        .a20_error:
-            lea si, a20_failure
-            call [print]
-
-        .enabled:
-            lea si, a20_enabled
-            call [print]
 
     forever:
         lea si, print_message ; Print this before going forever
@@ -100,6 +128,8 @@ start:
                 jmp .loop
 
 print:
+    dw 0
+get_error:
     dw 0
 
 print_with_len: ; Requires: cx as the length, si as the address
@@ -129,19 +159,32 @@ curr_char:
 boot_drive:
     db 0
 
+error_code:
+    dd 0
+
 message:
-    db "Helios | Stage 2", 10, 13, "HELLO FROM STAGE 2!!!!", 10, 13, 0
+    db "Helios | Stage 2", 13, 10, 13, 10, 0
+
 e820_failure:
-    db "E820 failed or is unsupported!", 10, 13, 0
-a20_failure:
-    db "A20 failed or is unsupported!", 10, 13, 0
-a20_enabled:
-    db "A20 was already enabled!", 10, 13, 0
+    db "E820 failed or is unsupported!", 13, 10, 0
+
 smap_failure:
-    db "An invalid SMAP signature was returned!", 10, 13, 0
+    db "An invalid SMAP signature was returned!", 13, 10, 0
+
+a20_failure:
+    db "A20 failed or is unsupported!", 13, 10, 0
+
+error_code_message:
+    db "Error code: ", 0
+
+a20_enabled:
+    db "A20 was already enabled!", 13, 10, 0
+
 warning:
-    db "Helios will not attempt to get to stage 3.", 10, 13, 0
+    db 13, 10, "Helios will not attempt to get to stage 3.", 13, 10, 0
+
 print_message:
-    db "Try Typing something!", 10, 13, 0
+    db 13, 10, "Try Typing something!", 13, 10, 13, 10, 0
+
 newline:
-    db 10, 13, 0
+    db 13, 10, 0
