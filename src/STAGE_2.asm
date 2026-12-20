@@ -205,8 +205,6 @@ protected_mode_message:
 newline:
     db 13, 10, 0
 
-
-
 align 8
 gdt_start:
     dq 0x0000000000000000 ; Null descriptor
@@ -243,4 +241,7 @@ protected_mode:
     mov gs, ax
 
     mov esp, 0x7C00 ; Initialize the 32 bit stack
+
+    lea ax, boot_drive
+
     jmp $ ; Make sure we stay here forever for now
