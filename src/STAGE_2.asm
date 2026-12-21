@@ -96,7 +96,7 @@ start:
             or eax, 1
             mov cr0, eax
             
-            jmp CODE_SEGMENT:protected_mode ; Jump! Both descriptors cover the entire address space so this is fine.
+            jmp CODE_SEGMENT:protected_mode ; Jump! Both descriptors cover the entire address space so this is fine, STAGE_3 is appended to the end of this file.
 
         jmp forever ; Jump to skip the errors as a good practice, it shouldn't be possible to reach this point in regular execution though
 
@@ -231,17 +231,5 @@ gdt_pointer:
     dw gdt_end - gdt_start - 1
     dd gdt_start
 
-bits 32
-protected_mode:
-    mov ax, DATA_SEGMENT ; Initialize all the segment registers with the pointer to the data descriptor in the GDT
-    mov ds, ax
-    mov es, ax
-    mov ss, ax
-    mov fs, ax
-    mov gs, ax
-
-    mov esp, 0x7C00 ; Initialize the 32 bit stack
-
-    lea ax, boot_drive
-
-    jmp $ ; Make sure we stay here forever for now
+; Stage 3 starts!
+%include "STAGE_3.asm"
