@@ -33,15 +33,43 @@ putchar:
 
     cmp dword [cursor], VGA_END
     jae reset_cursor ; We're retting anyway
+
+    call set_hardware_cursor ; So much stuff every char ahhhhhhhh but I guess that's what the interrupt did anyway
+
     ret
 
 reset_cursor:
     mov dword [cursor], 0xB8000
+    call set_hardware_cursor
+
     ret
+
+set_hardware_cursor:
+    mov bx, [cursor]
+    sub bx, VGA_START ; Turn bx into a character offset instead of a byte address
+    shr bx, 1 ; Divide by 2 (shr num, 1 is a trick to divide by 1) because every character is two bytes
+
+    mov dx, 0x3D4 ; CRT controller register select
+    mov al, 0x0E ; Select the high byte
+    out dx, al ; Send the value, basically tell it we're gonna write to the high byte
+
+    inc dx ; Increment the address, selecting the data writing mode basically
+    mov al, bh ; Write the high bytes of bx
+    out dx, al ; Output!
+
+    dec dx ; Back to the register select
+    mov al, 0x0F ; Select the low byte
+    out dx, al ; Tell it we're writing the low byte
+
+    inc dx ; Back to data writing mode
+    mov al, bl ; Move the low bytes of bx
+    out dx, al ; Output!
+
+    ret ; return
 
 clear_screen:
     call reset_cursor ; Reset the cursor first
-    mov ecx, VGA_SIZE ; Set ecx to the size
+    mov ecx, VGA_SIZE / 2 ; Set ecx to the size, divide it by two because VGA_SIZE measures bytes, not characters (every character is 2 bytes)
 
     .loop:
         mov edi, ' ' ; Set it to just a space
