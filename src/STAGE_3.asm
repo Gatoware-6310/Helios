@@ -81,7 +81,7 @@ clear_screen:
         mov edi, ' ' ; Set it to just a space
         call putchar ; Call this
 
-        dec ecx ; If we've gone through everytyihng, yeah
+        dec ecx ; If we've gone through everything, yeah
         jnz .loop
 
     call reset_cursor ; Reset the cursor once we're done
