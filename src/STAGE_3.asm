@@ -92,13 +92,19 @@ get_ps2_scancode:
     test al, 1 ; Check bit 0 of the status to ensure that there's data to read
     jz get_ps2_scancode ; Loop if not (this is a blocking function)
 
-    in al, 0x60 ; Check the data if there is data to read, this also 
+    in al, 0x60 ; Check the data if there is data to read, this also
+        
+    ; Ignore the break codes for now (whenever you release a key, it's also a scancode)
+    test al, 0x80 ; Check if bit 7 is set, this makes it a scancode
+    jnz get_ps2_scancode ; Return back here
+
     ret
 
 get_ascii_from_scancode: ; TAKES: al (scancode)
     movzx bx, al
     add bx, scancode_to_ascii
     mov al, [bx]
+    
     ret
 
 
