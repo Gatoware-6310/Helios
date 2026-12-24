@@ -21,6 +21,16 @@ protected_mode:
 
     lea si, in_protected_mode_message
     call print32
+
+    call checkCPUID
+    test ax, ax
+    jnz .continue
+    
+    .unsupported:
+        lea si, long_mode_not_supported
+        call print32
+        jmp .forever
+    
     .forever:
         call get_ps2_scancode
         call get_ascii_from_scancode
@@ -28,11 +38,15 @@ protected_mode:
         movzx edi, al
         call putchar
 
+        jmp .forever ; Make sure we stay here forever for now
+    .continue:
 
-    jmp .forever ; Make sure we stay here forever for now
 
 putchar:
     or edi, 0x0F00 ; Set the foreground and background with a bitwise op trick
+
+    cmp edi, 0x0F00
+    je .skip
 
     mov eax, [cursor] ; Put the cursor's value into eax
     mov word [eax], di ; Move the value of edi 
@@ -41,7 +55,8 @@ putchar:
     cmp dword [cursor], VGA_END
     jae reset_cursor ; We're retting anyway
 
-    call set_hardware_cursor ; So much stuff every char ahhhhhhhh but I guess that's what the interrupt did anyway
+    .skip:
+        call set_hardware_cursor ; So much stuff every char ahhhhhhhh but I guess that's what the interrupt did anyway
 
     ret
 
@@ -101,19 +116,50 @@ get_ps2_scancode:
     ret
 
 get_ascii_from_scancode: ; TAKES: al (scancode)
+    cmp al, 0x1C
+    je .enter
+
     movzx bx, al
     add bx, scancode_to_ascii
     mov al, [bx]
-    
+
     ret
 
+    .enter:
+        call nextline
+
+        mov al, 0x00 ; Return nothing
+        ret
+
+nextline:
+    mov ax, [cursor]
+    sub ax, VGA_START
+
+    xor dx, dx
+    mov cx, 160
+    div cx ; dx is now the byte offset within current row
+
+    mov ax, 160
+    sub ax, dx
+    add [cursor], ax
+
+    ret
 
 print32: ; Basic print loop, uses C strings/null terminators
     .loop:
         movzx di, byte [si] ; movzx resets leftover bits
         cmp di, 0
         je .done
-        call putchar
+        cmp di, 10
+        je .enter
+
+        jmp .continue
+
+        .enter:
+            call nextline
+            mov di, 0
+        .continue:
+            call putchar
 
         inc si
         jmp .loop
@@ -121,11 +167,13 @@ print32: ; Basic print loop, uses C strings/null terminators
         ret
 
 in_protected_mode_message:
-    db "Helios | Stage 3. We are now in 32 bit protected mode!", 0
+    db "Helios | Stage 3. We are now in 32 bit protected mode!", 10, 10, 0
+
+long_mode_not_supported:
+    db "Your CPU does not support 64 bit long mode! Helios is a 64 bit bootloader.", 10, "Here, play with your keyboard for a bit!", 10, 10, 0
 
 cursor:
     dd VGA_START
-
 
 ; This is from online
 scancode_to_ascii:
@@ -141,3 +189,5 @@ scancode_to_ascii:
     db '8',  '9',  '-',  '4',  '5',  '6',  '+',  '1'   ; 0x48 - 0x4F (Keypad 8, 9, -, 4, 5, 6, +, 1)
     db '2',  '3',  '0',  '.',  0,    0,    0,    0     ; 0x50 - 0x57 (Keypad 2, 3, 0, ., SysRq, -, -, F11)
     db 0                                               ; 0x58        (F12)
+
+%include "EFLAGS.asm"
