@@ -24,7 +24,15 @@ protected_mode:
 
     call checkCPUID
     test ax, ax
-    jnz .continue
+    jz .unsupported
+
+    mov eax, 0x800001 ; Extended CPU features
+    cpuid
+
+    cmp eax, 1 << 29 ; Check the 29th bit, 64 bit support
+    jz .unsupported
+
+    jmp .continue
     
     .unsupported:
         lea si, long_mode_not_supported
@@ -40,6 +48,9 @@ protected_mode:
 
         jmp .forever ; Make sure we stay here forever for now
     .continue:
+        lea si, long_mode_supported
+        call print32
+
 
 
 putchar:
@@ -171,7 +182,8 @@ in_protected_mode_message:
 
 long_mode_not_supported:
     db "Your CPU does not support 64 bit long mode! Helios is a 64 bit bootloader.", 10, "Here, play with your keyboard for a bit!", 10, 10, 0
-
+long_mode_supported:
+    db "Entering 64 bit long mode...", 10, 0
 cursor:
     dd VGA_START
 
