@@ -22,14 +22,20 @@ protected_mode:
     lea si, in_protected_mode_message
     call print32
 
-    call checkCPUID
+    call checkCPUID ; Check if we even support CPUID
     test ax, ax
     jz .unsupported
 
-    mov eax, 0x800001 ; Extended CPU features
+    mov eax, 0x80000000 ; Check if we support the extended feature function
     cpuid
 
-    cmp eax, 1 << 29 ; Check the 29th bit, 64 bit support
+    cmp eax, 0x80000001
+    jb .unsupported
+
+    mov eax, 0x80000001 ; Extended CPU features
+    cpuid
+
+    test edx, 1 << 29 ; Check the 29th bit, 64 bit support
     jz .unsupported
 
     jmp .continue
@@ -50,6 +56,8 @@ protected_mode:
     .continue:
         lea si, long_mode_supported
         call print32
+
+        
 
 
 
