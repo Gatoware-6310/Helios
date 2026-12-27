@@ -7,6 +7,7 @@ E820_max_entries equ E820_buffer_len / 24 ; TODO: implement
 
 CODE_SEGMENT equ gdt_code_descriptor - gdt_start
 DATA_SEGMENT equ gdt_data_descriptor - gdt_start
+CODE64_SEGMENT equ gdt_code64_descriptor - gdt_start ; We'll use this in stage 3 and 4
 
 start:
     ; ax should still have the address to the print function
@@ -225,6 +226,16 @@ gdt_data_descriptor:
     db 10010010b ; Access byte (0x92, present, data descriptor and readable/writeable)
     db 11001111b ; Flags (4kib granularity, 32 bit protected mode, no long mode) and upper 4 bits of the limit
     db 0x00 ; Base bits 24 - 31
+
+gdt_code64_descriptor:
+    ; Code descriptor (for 64 bit instructions)
+    dw 0x0000 ; Limit bits 0-15 (IGNORED)
+    dw 0x0000 ; Base bits 0-15 (IGNORED)
+    db 0x00 ; Base bits 16-23 (IGNORED)
+    db 10011010b ; Access byte (0x9A, present and readable/executable)
+    db 00100000b ; Flags, just enable long mode
+    db 0x00 ; Base bits 24 - 31
+
 gdt_end: ; For easier calculations
 
 gdt_pointer:

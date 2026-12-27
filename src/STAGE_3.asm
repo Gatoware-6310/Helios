@@ -6,6 +6,8 @@ PML4 equ 0x10000
 PDPT equ 0x11000
 PD   equ 0x12000
 
+EXTENDED_FEATURE_ENABLE_REGISTER equ 0xC0000080
+
 PAGE_PRESENT  equ 1 << 0
 PAGE_WRITABLE equ 1 << 1
 PAGE_LARGE    equ 1 << 7
@@ -77,14 +79,27 @@ protected_mode:
         mov dword [PDPT], PD | PAGE_PRESENT | PAGE_WRITABLE
         mov dword [PD], PAGE_PRESENT | PAGE_WRITABLE | PAGE_LARGE
 
+        mov eax, cr4
+        or eax, 1 << 5 ; Set bit 5
+        mov cr4, eax ; Move it back into cr4, this enables PAE (Physical Address Extension)
 
         ; Tell the CPU where our tables start by putting the pointer to the first in control register 3
         mov eax, PML4
         mov cr3, eax
 
-        ; Start enabling paging
-        cld        
+        ; Enable long mode
+        mov ecx, EXTENDED_FEATURE_ENABLE_REGISTER
+        rdmsr ; Read the extended feature enable MSR (model specific register), this loads its value into edx:eax
+        or eax, 1 << 8 ; Set bit 8 of the MSR
+        wrmsr ; Write it back
 
+        ; Enable paging by setting bit 31 of cr0
+        mov eax, cr0
+        or eax, 1 << 31
+        mov cr0, eax
+
+        ; Long mode is now active!
+        jmp CODE64_SEGMENT:LONG_MODE ; Replace this with a far jump to a 64 bit code segment soon
 
 
 putchar:
@@ -111,9 +126,9 @@ reset_cursor:
     ret
 
 set_hardware_cursor:
-    mov bx, [cursor]
-    sub bx, VGA_START ; Turn bx into a character offset instead of a byte address
-    shr bx, 1 ; Divide by 2 (shr num, 1 is a trick to divide by 1) because every character is two bytes
+    mov ebx, [cursor]
+    sub ebx, VGA_START ; Turn bx into a character offset instead of a byte address
+    shr ebx, 1 ; Divide by 2 (shr num, 1 is a trick to divide by 1) because every character is two bytes
 
     mov dx, 0x3D4 ; CRT controller register select
     mov al, 0x0E ; Select the high byte
@@ -177,16 +192,16 @@ get_ascii_from_scancode: ; TAKES: al (scancode)
         ret
 
 nextline:
-    mov ax, [cursor]
-    sub ax, VGA_START
+    mov eax, [cursor]
+    sub eax, VGA_START
 
     xor dx, dx
     mov cx, 160
     div cx ; dx is now the byte offset within current row
 
-    mov ax, 160
+    mov eax, 160
     sub ax, dx
-    add [cursor], ax
+    add [cursor], eax
 
     ret
 
@@ -237,3 +252,4 @@ scancode_to_ascii:
     db 0                                               ; 0x58        (F12)
 
 %include "EFLAGS.asm"
+%include "STAGE_4.asm"

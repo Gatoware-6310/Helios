@@ -1,5 +1,5 @@
 ASM = nasm
-QEMU = qemu-system-i386
+QEMU = qemu-system-x86_64
 
 SRC = src
 BUILD = build
