@@ -1,6 +1,15 @@
 ; WE STILL HAVE ACCESS TO: `boot_drive`, A VARIABLE IN MEMORY
 bits 32
 
+; Allocating space for the pages, let's just hope that E280 lets us use this
+PML4 equ 0x10000
+PDPT equ 0x11000
+PD   equ 0x12000
+
+PAGE_PRESENT  equ 1 << 0
+PAGE_WRITABLE equ 1 << 1
+PAGE_LARGE    equ 1 << 7
+
 VGA_START  equ 0xB8000
 VGA_END  equ 0xB8F9F
 VGA_SIZE equ VGA_END - VGA_START + 1
@@ -57,7 +66,24 @@ protected_mode:
         lea si, long_mode_supported
         call print32
 
-        
+        cld ; Clear the direction flag. This initializes the repeating instruction to make it look upward through memory I think?
+        mov edi, PML4 ; Start here
+        xor eax, eax ; This is the value that's written, we need to zero out all this memory
+        mov ecx, (4096 * 3) / 4 ; We need to zero this many bytes
+        rep stosd ; Zero it all out
+
+        ; Initialize the tables with some flags and connect them together (make them point to eachother)
+        mov dword [PML4], PDPT | PAGE_PRESENT | PAGE_WRITABLE
+        mov dword [PDPT], PD | PAGE_PRESENT | PAGE_WRITABLE
+        mov dword [PD], PAGE_PRESENT | PAGE_WRITABLE | PAGE_LARGE
+
+
+        ; Tell the CPU where our tables start by putting the pointer to the first in control register 3
+        mov eax, PML4
+        mov cr3, eax
+
+        ; Start enabling paging
+        cld        
 
 
 
