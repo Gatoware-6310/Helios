@@ -14,7 +14,7 @@ all: $(BUILD)/helios.img
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(BUILD)/stage2.bin: $(SRC)/STAGE_2.asm $(SRC)/STAGE_3.asm $(SRC)/STAGE_4.asm $(SRC)/EFLAGS.asm | $(BUILD)
+$(BUILD)/stage2.bin: $(wildcard $(SRC)/*.asm) | $(BUILD)
 
 $(BUILD)/stage2.bin: $(SRC)/STAGE_2.asm $(SRC)/STAGE_3.asm | $(BUILD)
 	$(ASM) -f bin -I $(SRC)/ $< -o $@
