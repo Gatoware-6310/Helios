@@ -14,9 +14,10 @@ all: $(BUILD)/helios.img
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(BUILD)/stage2.bin: $(wildcard $(SRC)/*.asm) | $(BUILD)
+$(BUILD)/stage1.bin: $(SRC)/STAGE_1.asm | $(BUILD)
+	$(ASM) -f bin -I $(SRC)/ $< -o $@
 
-$(BUILD)/stage2.bin: $(SRC)/STAGE_2.asm $(SRC)/STAGE_3.asm | $(BUILD)
+$(BUILD)/stage2.bin: $(SRC)/STAGE_2.asm $(wildcard $(SRC)/*.asm) | $(BUILD)
 	$(ASM) -f bin -I $(SRC)/ $< -o $@
 	@test $$(stat -c%s $@) -le $(STAGE2_SIZE) || \
 		{ echo "Error: Stage 2 exceeds $(STAGE2_SIZE) bytes"; rm -f $@; exit 1; }
