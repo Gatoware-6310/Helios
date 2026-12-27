@@ -14,18 +14,22 @@ const tmp = await mkdtemp(join(tmpdir(), 'helios-bios-probe-'));
 
 try {
     execFileSync('as', ['--32', join(here, 'probe.S'), '-o', join(tmp, 'probe.o')]);
-    execFileSync('ld', ['-m', 'elf_i386', '-Ttext', '0x7c00', '--oformat', 'binary',
-        join(tmp, 'probe.o'), '-o', join(tmp, 'probe.bin')]);
+    execFileSync('ld', ['-m', 'elf_i386', '-Ttext', '0x7c00',
+        join(tmp, 'probe.o'), '-o', join(tmp, 'probe.elf')]);
+    execFileSync('objcopy', ['-O', 'binary', '-j', '.text',
+        join(tmp, 'probe.elf'), join(tmp, 'probe.bin')]);
     const probe = await readFile(join(tmp, 'probe.bin'));
     if (probe.length !== 512 || probe.readUInt16LE(510) !== 0xaa55)
         throw new Error('Invalid firmware probe');
 
     const cases = [
-        [join(emulator, 'seabios.bin'), '0000'],
-        [join(firmware, 'seabios-no-edd.bin'), '1000'],
-        [join(firmware, 'seabios-read-error.bin'), '0100'],
-        [join(firmware, 'seabios-smap-error.bin'), '0010'],
-        [join(firmware, 'seabios-e820-error.bin'), '0001'],
+        [join(emulator, 'seabios.bin'), '000000'],
+        [join(firmware, 'seabios-no-edd.bin'), '100000'],
+        [join(firmware, 'seabios-read-error.bin'), '010000'],
+        [join(firmware, 'seabios-smap-error.bin'), '001000'],
+        [join(firmware, 'seabios-e820-error.bin'), '000100'],
+        [join(firmware, 'seabios-a20-query-error.bin'), '000010'],
+        [join(firmware, 'seabios-a20-enable-error.bin'), '000001'],
     ];
     for (const [bios, expected] of cases) {
         const disk = new Uint8Array(16 * 1024 * 1024);
@@ -48,7 +52,7 @@ try {
                 timer = setTimeout(() => reject(new Error('BIOS probe timed out: ' + bios)), 30000);
                 vm.add_listener('serial0-output-byte', byte => {
                     output += String.fromCharCode(byte);
-                    const match = output.match(/BIOS-PROBE:([01X]{4})\n/);
+                    const match = output.match(/BIOS-PROBE:([01X]{6})\n/);
                     if (match) resolve(match[1]);
                 });
             });

@@ -37,6 +37,19 @@ FAULTS = {
         "    regs->eax = 0x534D4150;",
         "    regs->eax = 0; /* Deliberately invalid SMAP signature. */",
     ),
+    "a20-query-error": (
+        "src/system.c",
+        "handle_152402(struct bregs *regs)\n{",
+        "\n    set_code_invalid(regs, RET_EUNSUPPORTED);\n    return;",
+    ),
+    "a20-enable-error": (
+        "src/system.c",
+        "handle_1524(struct bregs *regs)\n{",
+        "\n    if (regs->al == 2) {\n"
+        "        regs->al = 0;\n        set_code_success(regs);\n        return;\n    }\n"
+        "    if (regs->al == 1) {\n"
+        "        set_code_invalid(regs, RET_EUNSUPPORTED);\n        return;\n    }",
+    ),
 }
 
 

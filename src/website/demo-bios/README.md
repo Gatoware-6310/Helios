@@ -8,8 +8,10 @@ The website always boots the exact same unmodified `helios.img`. Turning off a c
 | `read-error` | INT 13h / AH=42h returns CF=1, AH=20h |
 | `smap-error` | INT 15h / AX=E820h completes with CF=0 but returns an invalid EAX signature |
 | `e820-error` | INT 15h / AX=E820h returns CF=1, AH=86h |
+| `a20-query-error` | INT 15h / AX=2402h returns CF=1, AH=86h |
+| `a20-enable-error` | INT 15h / AX=2402h reports A20 disabled, then AX=2401h returns CF=1, AH=86h |
 
-The BIOS's initial CHS boot-sector read (INT 13h / AH=02h) is unaffected. If multiple checks are disabled, the demo selects the earliest error in the boot sequence: EDD, extended reads, E820, then SMAP. Each custom ROM injects only the selected fault.
+The BIOS boots the first sector through its normal CHS read. If multiple checks are disabled, the demo selects the earliest error in boot order: EDD, extended reads, E820, SMAP, A20 query, then A20 enable. To reach the CPU compatibility error, leave the BIOS checks enabled and select 32-bit.
 
 ## Build
 
@@ -27,6 +29,6 @@ Run the independent firmware integration test after installing the website npm d
 node src/website/demo-bios/test.mjs build/demo-bios
 ```
 
-The test uses a standalone boot-sector probe (not Helios) in the pinned version of v86 and checks all four BIOS functions with the original ROM and each fault ROM. It runs automatically before website deployment.
+The test uses a standalone boot-sector probe in the pinned version of v86 and checks the BIOS responses with the original ROM and each fault ROM. It runs automatically before website deployment.
 
 SeaBIOS upstream: https://github.com/coreboot/seabios/tree/ea1b7a0733906b8425d948ae94fba63c32b1d425 (see COPYING and COPYING.LESSER in the source distribution). The configuration is based on v86's SeaBIOS configuration: https://github.com/copy/v86/blob/cc37f35c43bf14865d74ad76879ecf9410f69eb1/bios/seabios.config.

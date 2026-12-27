@@ -1,6 +1,6 @@
 /*
  * Standalone firmware test fixture, NOT Helios or a part of its boot image.
- * Prints a four-bit BIOS result over COM1: EDD, read, SMAP, E820.
+ * Prints BIOS results over COM1: EDD, read, SMAP, E820, A20 query, A20 enable.
  */
 .intel_syntax noprefix
 .code16
@@ -54,14 +54,38 @@ map_test:
     int 0x15
     jc map_error
     cmp eax, 0x534d4150
-    je report
+    je a20_query
     mov byte ptr [result+2], '1'
-    jmp report
+    jmp a20_query
 map_error:
     cmp ah, 0x86
     jne unexpected
     mov byte ptr [result+3], '1'
+    jmp a20_query
+
+a20_query:
+    mov ax, 0x2402
+    int 0x15
+    jnc a20_status
+    cmp ah, 0x86
+    jne unexpected
+    mov byte ptr [result+4], '1'
     jmp report
+a20_status:
+    test ah, ah
+    jnz unexpected
+    test al, al
+    jnz report
+    mov ax, 0x2401
+    int 0x15
+    jnc a20_enabled
+    cmp ah, 0x86
+    jne unexpected
+    mov byte ptr [result+5], '1'
+    jmp report
+a20_enabled:
+    test ah, ah
+    jz report
 unexpected:
     mov byte ptr [result], 'X'
 
@@ -106,7 +130,7 @@ dap:
     .word 1, 0x7e00, 0
     .quad 1
 message: .ascii "BIOS-PROBE:"
-result: .ascii "0000"
+result: .ascii "000000"
     .byte 10, 0
 .org 510
 .word 0xaa55

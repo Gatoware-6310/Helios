@@ -68,12 +68,14 @@ start:
         jmp .enabled
 
         .a20_error:
+            push ax ; Preserve the BIOS status across the print calls
             lea si, a20_failure ; Print the prefix's prefix
             call [print]
 
             lea si, error_code_message
             call [print] ; Print the prefix
 
+            pop ax
             mov al, ah ; Put the byte we're converting
             lea di, error_code ; Put the buffer
             call [get_error] ; Convert

@@ -211,23 +211,28 @@ new ResizeObserver(fit).observe(viewport);
 viewport.addEventListener('click', capture);
 viewport.addEventListener('focus', () => vm?.keyboard_set_status?.(true));
 viewport.addEventListener('blur', () => vm?.keyboard_set_status?.(false));
-const extendedDisk = $('extended-disk'),
-    diskReads = $('disk-reads'),
-    smap = $('smap'),
-    e820 = $('e820'),
-    configNote = $('config-note'),
+const biosOptions = [
+    [$('extended-disk'), 'no-edd'],
+    [$('disk-reads'), 'read-error'],
+    [$('e820'), 'e820-error'],
+    [$('smap'), 'smap-error'],
+    [$('a20-query'), 'a20-query-error'],
+    [$('a20-enable'), 'a20-enable-error'],
+];
+const configNote = $('config-note'),
     architectureOptions = Array.from(document.querySelectorAll('input[name="architecture"]'));
 let currentArchitecture = null;
 const selectedArchitecture = () => architectureOptions.find((option) => option.checked).value;
-const setArchitectureDisabled = (disabled) => architectureOptions.forEach((option) => (option.disabled = disabled));
+function setBootControlsDisabled(disabled) {
+    load.disabled = disabled;
+    for (const [option] of biosOptions) option.disabled = disabled;
+    for (const option of architectureOptions) option.disabled = disabled;
+}
 const emulator32 = window.V86;
 let currentBios = null;
 function selectedBios() {
-    if (!extendedDisk.checked) return 'demo-bios/seabios-no-edd.bin';
-    if (!diskReads.checked) return 'demo-bios/seabios-read-error.bin';
-    if (!e820.checked) return 'demo-bios/seabios-e820-error.bin';
-    if (!smap.checked) return 'demo-bios/seabios-smap-error.bin';
-    return 'emulator/seabios.bin';
+    const fault = biosOptions.find(([option]) => !option.checked);
+    return fault ? `demo-bios/seabios-${fault[1]}.bin` : 'emulator/seabios.bin';
 }
 function updateConfig() {
     configNote.textContent =
@@ -235,10 +240,7 @@ function updateConfig() {
             ? 'Reboot to apply changes!'
             : '';
 }
-extendedDisk.addEventListener('change', updateConfig);
-diskReads.addEventListener('change', updateConfig);
-smap.addEventListener('change', updateConfig);
-e820.addEventListener('change', updateConfig);
+for (const [option] of biosOptions) option.addEventListener('change', updateConfig);
 architectureOptions.forEach((option) => option.addEventListener('change', updateConfig));
 async function start() {
     if (busy) return;
@@ -255,12 +257,7 @@ async function start() {
     }
     busy = true;
     ready = false;
-    load.disabled = true;
-    extendedDisk.disabled = true;
-    diskReads.disabled = true;
-    smap.disabled = true;
-    e820.disabled = true;
-    setArchitectureDisabled(true);
+    setBootControlsDisabled(true);
     status.textContent = 'Loading…';
     message.textContent = 'Loading system…';
     message.hidden = false;
@@ -297,6 +294,7 @@ async function start() {
             boot_order: 0x132,
             autostart: true,
             disable_mouse: true,
+            disable_speaker: true,
         });
         vm.add_listener('emulator-ready', () => {
             currentBios = bios;
@@ -305,13 +303,8 @@ async function start() {
             busy = false;
             caps = false;
             shift = false;
-            load.disabled = false;
+            setBootControlsDisabled(false);
             load.textContent = 'Reboot';
-            extendedDisk.disabled = false;
-            diskReads.disabled = false;
-            smap.disabled = false;
-            e820.disabled = false;
-            setArchitectureDisabled(false);
             message.hidden = true;
             status.textContent = '';
             labels();
@@ -331,12 +324,7 @@ async function start() {
 function fail(error) {
     busy = false;
     ready = false;
-    load.disabled = false;
-    extendedDisk.disabled = false;
-    diskReads.disabled = false;
-    smap.disabled = false;
-    e820.disabled = false;
-    setArchitectureDisabled(false);
+    setBootControlsDisabled(false);
     load.textContent = 'Retry';
     status.textContent = 'Error';
     message.hidden = false;
@@ -355,7 +343,7 @@ function load64BitEmulator() {
         emulator64Promise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
             script.src = 'emulator64/libv86.js';
-            script.onload = () => window.V86
+            script.onload = () => typeof window.V86 === 'function' && window.V86 !== emulator32
                 ? resolve(window.V86)
                 : reject(new Error('64-bit emulator failed to initialize'));
             script.onerror = () => reject(new Error('64-bit emulator unavailable'));
