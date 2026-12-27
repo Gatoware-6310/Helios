@@ -215,7 +215,12 @@ const extendedDisk = $('extended-disk'),
     diskReads = $('disk-reads'),
     smap = $('smap'),
     e820 = $('e820'),
-    configNote = $('config-note');
+    configNote = $('config-note'),
+    architectureOptions = Array.from(document.querySelectorAll('input[name="architecture"]'));
+let currentArchitecture = null;
+const selectedArchitecture = () => architectureOptions.find((option) => option.checked).value;
+const setArchitectureDisabled = (disabled) => architectureOptions.forEach((option) => (option.disabled = disabled));
+const emulator32 = window.V86;
 let currentBios = null;
 function selectedBios() {
     if (!extendedDisk.checked) return 'demo-bios/seabios-no-edd.bin';
@@ -226,7 +231,7 @@ function selectedBios() {
 }
 function updateConfig() {
     configNote.textContent =
-        ready && selectedBios() !== currentBios
+        ready && (selectedBios() !== currentBios || selectedArchitecture() !== currentArchitecture)
             ? 'Reboot to apply changes!'
             : '';
 }
@@ -234,10 +239,12 @@ extendedDisk.addEventListener('change', updateConfig);
 diskReads.addEventListener('change', updateConfig);
 smap.addEventListener('change', updateConfig);
 e820.addEventListener('change', updateConfig);
+architectureOptions.forEach((option) => option.addEventListener('change', updateConfig));
 async function start() {
     if (busy) return;
     const bios = selectedBios();
-    if (ready && bios === currentBios) {
+    const architecture = selectedArchitecture();
+    if (ready && bios === currentBios && architecture === currentArchitecture) {
         vm.restart();
         vm.run();
         caps = false;
@@ -253,6 +260,7 @@ async function start() {
     diskReads.disabled = true;
     smap.disabled = true;
     e820.disabled = true;
+    setArchitectureDisabled(true);
     status.textContent = 'Loading…';
     message.textContent = 'Loading system…';
     message.hidden = false;
@@ -271,8 +279,15 @@ async function start() {
         if (!response.ok) throw new Error('Disk image unavailable');
         const disk = new Uint8Array(16 * 1024 * 1024);
         disk.set(new Uint8Array(await response.arrayBuffer()));
-        vm = new V86({
-            wasm_path: 'emulator/v86.wasm',
+        // The original v86 cannot execute long mode. The 64-bit fork
+        // exposes the same embedding API but requires a separate JS/WASM pair.
+        const Constructor = architecture === '64'
+            ? await load64BitEmulator()
+            : emulator32;
+        vm = new Constructor({
+            wasm_path: architecture === '64'
+                ? 'emulator64/v86.wasm'
+                : 'emulator/v86.wasm',
             memory_size: 32 * 1024 * 1024,
             vga_memory_size: 2 * 1024 * 1024,
             screen_container: screen,
@@ -285,6 +300,7 @@ async function start() {
         });
         vm.add_listener('emulator-ready', () => {
             currentBios = bios;
+            currentArchitecture = architecture;
             ready = true;
             busy = false;
             caps = false;
@@ -295,6 +311,7 @@ async function start() {
             diskReads.disabled = false;
             smap.disabled = false;
             e820.disabled = false;
+            setArchitectureDisabled(false);
             message.hidden = true;
             status.textContent = '';
             labels();
@@ -319,6 +336,7 @@ function fail(error) {
     diskReads.disabled = false;
     smap.disabled = false;
     e820.disabled = false;
+    setArchitectureDisabled(false);
     load.textContent = 'Retry';
     status.textContent = 'Error';
     message.hidden = false;
@@ -328,3 +346,24 @@ function fail(error) {
 }
 load.addEventListener('click', start);
 labels();
+
+// Load the x86-64-capable emulator only when requested. Keep the original
+// v86 constructor available so switching back to 32-bit doesn't require reload.
+let emulator64Promise;
+function load64BitEmulator() {
+    if (!emulator64Promise) {
+        emulator64Promise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'emulator64/libv86.js';
+            script.onload = () => window.V86
+                ? resolve(window.V86)
+                : reject(new Error('64-bit emulator failed to initialize'));
+            script.onerror = () => reject(new Error('64-bit emulator unavailable'));
+            document.head.append(script);
+        }).catch((error) => {
+            emulator64Promise = null;
+            throw error;
+        });
+    }
+    return emulator64Promise;
+}

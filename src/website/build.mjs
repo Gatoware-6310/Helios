@@ -1,4 +1,5 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -8,6 +9,8 @@ import { minify } from 'html-minifier-terser';
 const website = dirname(fileURLToPath(import.meta.url));
 const root = resolve(website, '../..');
 const output = join(root, 'build', 'site');
+// A fixed upstream revision keeps the 64-bit emulator build reproducible.
+const emulator64Revision = '7f56102f19054d2fba042870647fd6cc0f7ea2f7';
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
@@ -54,6 +57,28 @@ for (const name of ['app.js', 'style.css', 'helios.css']) {
         legalComments: 'inline',
     });
     await writeFile(join(output, name), code);
+}
+
+// Build the 64-bit-capable fork separately. Keep the original 32-bit
+// v86 package and its BIOS integration tests completely unchanged.
+const temporary = await mkdtemp(join(tmpdir(), 'helios-v86-64-'));
+try {
+    const fork = join(temporary, 'v86_64');
+    execFileSync('git', [
+        'clone', '--filter=blob:none', 'https://github.com/portlandhodl/v86_64.git', fork,
+    ], { stdio: 'inherit' });
+    execFileSync('git', ['checkout', emulator64Revision], {
+        cwd: fork, stdio: 'inherit',
+    });
+    execFileSync('make', ['build/libv86.js', 'build/v86.wasm', 'WASM_OPT=false'], {
+        cwd: fork, stdio: 'inherit',
+    });
+    const destination = join(output, 'emulator64');
+    await mkdir(destination, { recursive: true });
+    await cp(join(fork, 'build', 'libv86.js'), join(destination, 'libv86.js'));
+    await cp(join(fork, 'build', 'v86.wasm'), join(destination, 'v86.wasm'));
+} finally {
+    await rm(temporary, { recursive: true, force: true });
 }
 
 await cp(join(website, 'fonts'), join(output, 'fonts'), { recursive: true });
