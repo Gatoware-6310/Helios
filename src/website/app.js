@@ -355,7 +355,9 @@ function load64BitEmulator() {
         emulator64Promise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
             script.src = 'emulator64/libv86.js';
-            script.onload = () => resolve(window.V86);
+            script.onload = () => window.V86
+                ? resolve(window.V86)
+                : reject(new Error('64-bit emulator failed to initialize'));
             script.onerror = () => reject(new Error('64-bit emulator unavailable'));
             document.head.append(script);
         }).catch((error) => {
