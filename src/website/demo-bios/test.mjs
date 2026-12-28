@@ -64,6 +64,48 @@ try {
             await vm.destroy();
         }
     }
+    // Boot the real image as well: unsupported BIOS A20 calls shouldn't stop it.
+    const image = await readFile(resolve(website, '../../build/helios.img'));
+    const expectedMessage = 'Your CPU does not support 64 bit long mode!';
+    for (const bios of [
+        join(emulator, 'seabios.bin'),
+        join(firmware, 'seabios-a20-query-error.bin'),
+        join(firmware, 'seabios-a20-enable-error.bin'),
+    ]) {
+        const disk = new Uint8Array(16 * 1024 * 1024);
+        disk.set(image);
+        const vm = new V86({
+            wasm_path: join(website, 'node_modules/v86/build/v86.wasm'),
+            memory_size: 32 * 1024 * 1024,
+            vga_memory_size: 2 * 1024 * 1024,
+            bios: { url: bios },
+            vga_bios: { url: join(emulator, 'vgabios.bin') },
+            hda: { buffer: disk.buffer },
+            boot_order: 0x132,
+            autostart: true,
+            disable_mouse: true,
+        });
+        let timer;
+        try {
+            await new Promise((resolve, reject) => {
+                const rows = Array.from({ length: 25 }, () => Array(80).fill(' '));
+                timer = setTimeout(() => reject(new Error(
+                    'Helios boot timed out: ' + bios + '\n' +
+                    rows.map(row => row.join('').trimEnd()).join('\n')
+                )), 30000);
+                vm.add_listener('screen-put-char', ([row, col, chr]) => {
+                    if (row >= 25 || col >= 80) return;
+                    rows[row][col] = String.fromCharCode(chr);
+                    if (chr === 33 && rows[row].join('').includes(expectedMessage))
+                        resolve();
+                });
+            });
+            console.log(bios + ': Helios reached Stage 3');
+        } finally {
+            clearTimeout(timer);
+            await vm.destroy();
+        }
+    }
 } finally {
     await rm(tmp, { recursive: true, force: true });
 }

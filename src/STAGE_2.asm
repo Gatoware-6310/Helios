@@ -43,44 +43,23 @@ start:
         jnz get_map
 
 
-        mov ah, 0x24 ; A20 management
-        mov al, 0x02 ; Query status
-        int 0x15 ; int!
+        call checkA20 ; Check the actual A20 line, not all BIOSes support querying it with int 0x15
+        test ax, ax
+        jnz .already_enabled
 
-        jc .a20_error ; Jump if there's a problem immediately
+        call enableA20 ; Try a few different ways of enabling it
+        test ax, ax ; Make sure it actually worked
+        jz .a20_error
 
-        test ah, ah ; Make sure the error code is zero, jump if not
-        jnz .a20_error
-
-        ; Check if the A20 line is enabled
-        cmp al, 1
-        je .already_enabled
-
-        ; Enable it
-        mov ah, 0x24
-        mov al, 0x01 ; Enable A20
-        int 0x15
-
-        jc .a20_error ; Check for errors
-        test ah, ah
-        jnz .a20_error
-
+        lea si, a20_now_enabled
+        call [print]
         jmp .enabled
 
         .a20_error:
-            push ax ; Preserve the BIOS status across the print calls
-            lea si, a20_failure ; Print the prefix's prefix
+            lea si, a20_failure
             call [print]
 
-            lea si, error_code_message
-            call [print] ; Print the prefix
-
-            pop ax
-            mov al, ah ; Put the byte we're converting
-            lea di, error_code ; Put the buffer
-            call [get_error] ; Convert
-
-            mov si, di ; Same routine as before
+            lea si, warning
             call [print]
             jmp forever
 
@@ -175,9 +154,6 @@ curr_char:
 boot_drive:
     db 0
 
-error_code:
-    dd 0
-
 message:
     db "Helios | Stage 2", 13, 10, 13, 10, 0
 
@@ -188,13 +164,13 @@ smap_failure:
     db "An invalid SMAP signature was returned!", 13, 10, 0
 
 a20_failure:
-    db "A20 failed or is unsupported!", 13, 10, 0
-
-error_code_message:
-    db "Error code: ", 0
+    db "Failed to enable A20!", 13, 10, 0
 
 a20_enabled:
     db "A20 was already enabled!", 13, 10, 0
+
+a20_now_enabled:
+    db "A20 is now enabled!", 13, 10, 0
 
 warning:
     db 13, 10, "Helios will not attempt to get to stage 3.", 13, 10, 0
@@ -243,6 +219,8 @@ gdt_end: ; For easier calculations
 gdt_pointer:
     dw gdt_end - gdt_start - 1
     dd gdt_start
+
+%include "A20.asm"
 
 ; Stage 3 starts!
 %include "STAGE_3.asm"
