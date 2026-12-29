@@ -10,7 +10,7 @@ LOGO_LEN equ LOGO_WIDTH * LOGO_HEIGHT
 
 LONG_MODE:
     mov rsp, 0x7C00 ; Init the 64 bit stack
-    lea si, message64
+    lea rsi, message64
     call print64
 
     .forever:
@@ -58,20 +58,21 @@ LONG_MODE:
 
             dec edx
             jnz .logo_loop
-            
-        
 
-        jmp $ ; TODO: We stop here for now, port UTILS64 to the fb (and the 32 bit ones actually)
+        lea rsi, lastmessage
+        call print64
 
-        call get_ps2_scancode64
-        call get_ascii_from_scancode64
+        .loop:
+            call get_ps2_scancode64
+            call get_ascii_from_scancode64
 
-        movzx edi, al
-        call putchar64
+            movzx edi, al
+            call putchar64
 
-        jmp .forever ; Make sure we stay here forever for now
+        jmp .loop ; Make sure we stay here forever for now
 
 message64:
     db "We've entered long mode!!!!!!", 10, 0
-
+lastmessage:
+    db "We've gotta do a lot of stuff until kernel loading, so chill here for a bit and use your keyboard! :) Enjoy the new font!", 10, 10, 0
 %include "UTILS64.asm"

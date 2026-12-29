@@ -37,7 +37,7 @@ protected_mode:
     cpuid
 
     cmp eax, 0x80000001
-    jnb .unsupported
+    jb .unsupported
 
     mov eax, 0x80000001 ; Extended CPU features
     cpuid
