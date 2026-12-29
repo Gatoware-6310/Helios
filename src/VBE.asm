@@ -28,7 +28,7 @@ initFramebuffer:
         mov al, 0x01 ; Return VBE information call, 0x4F01
         mov cx, [fs:si]
         cmp cx, 0xFFFF ; Check if we're at the end of the list
-        je .vbe_unsupported
+        je .no_suitable_mode
 
         lea di, mode_info ; Give it a 256 byte buffer
 
@@ -38,7 +38,7 @@ initFramebuffer:
         int 0x10 ; int!
         
         cmp ax, 0x004F
-        jne .vbe_unsupported ; Make sure rq
+        jne .mode_info_returning_didnt_work ; Make sure that returning mode info works
 
         ; Pop em back
         pop si
@@ -81,7 +81,7 @@ initFramebuffer:
         int 0x10
 
         cmp ax, 0x004F ; Make sure this worked
-        jne .vbe_unsupported
+        jne .enabling_didnt_work
         ret
 
         .continue_loop
@@ -93,6 +93,18 @@ initFramebuffer:
 
     .vbe_unsupported:
         lea si, vbe_unsupported_message
+        call [print]
+        jmp $
+    .mode_info_returning_didnt_work:
+        lea si, mode_info_returning_didnt_work_message
+        call [print]
+        jmp $
+    .enabling_didnt_work:
+        lea si, enabling_didnt_work_message
+        call [print]
+        jmp $
+    .no_suitable_mode:
+        lea si, no_suitable_mode_message
         call [print]
         jmp $
     
@@ -109,5 +121,14 @@ vbe_unsupported_message:
 vbe_supported_message:
     db "Preparing to get the framebuffer...", 13, 10, 0
 
+enabling_didnt_work_message:
+    db "Enabling the new mode didn't work for some reason :(", 13, 10, 0
+
+no_suitable_mode_message:
+    db "There was no suitable mode :(", 13, 10, 0
+
+mode_info_returning_didnt_work:
+    db "Returning the mode info didn't work :(", 13, 10, 0
+    
 IT_WORKED:
     db "IT WORKED!!!!", 13, 10, 0
