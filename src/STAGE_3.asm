@@ -71,13 +71,27 @@ protected_mode:
         cld ; Clear the direction flag. This initializes the repeating instruction to make it look upward through memory I think?
         mov edi, PML4 ; Start here
         xor eax, eax ; This is the value that's written, we need to zero out all this memory
-        mov ecx, (4096 * 3) / 4 ; We need to zero this many bytes
+        mov ecx, (4096 * 6) / 4 ; We need to zero this many bytes
         rep stosd ; Zero it all out
 
         ; Initialize the tables with some flags and connect them together (make them point to eachother)
         mov dword [PML4], PDPT | PAGE_PRESENT | PAGE_WRITABLE
         mov dword [PDPT], PD | PAGE_PRESENT | PAGE_WRITABLE
-        mov dword [PD], PAGE_PRESENT | PAGE_WRITABLE | PAGE_LARGE
+        mov dword [PDPT + 8], (PD + 0x1000) | PAGE_PRESENT | PAGE_WRITABLE
+        mov dword [PDPT + 16], (PD + 0x2000) | PAGE_PRESENT | PAGE_WRITABLE
+        mov dword [PDPT + 24], (PD + 0x3000) | PAGE_PRESENT | PAGE_WRITABLE
+
+        ; Write the entries into the PDPT table, memory mapping 4gb
+        mov edi, PD
+        mov eax, PAGE_PRESENT | PAGE_WRITABLE | PAGE_LARGE
+        mov ecx, 2048
+
+        .map:
+            mov dword [edi], eax
+            add eax, 0x200000
+            add edi, 8
+            loop .map
+
 
         mov eax, cr4
         or eax, 1 << 5 ; Set bit 5

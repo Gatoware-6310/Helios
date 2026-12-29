@@ -67,9 +67,12 @@ start:
             lea si, a20_enabled
             call [print] ; And fall through
         .enabled:
+
             lea si, protected_mode_message
             call [print] ; Warn the user
 
+            ; GET THE FRAMEBUFFER!
+            call initFramebuffer
             cli ; Disable interrupts to prepare to enter 32 bit protected mode, we'll use the IDT instead of the IVT now that we're going into protected mode
             lgdt [gdt_pointer] ; Load the GDT
 
@@ -121,6 +124,9 @@ start:
                 lea si, curr_char
                 call [print]
                 jmp .loop
+
+framebuffer:
+    dd 0
 
 print:
     dw 0
@@ -221,6 +227,7 @@ gdt_pointer:
     dd gdt_start
 
 %include "A20.asm"
+%include "VBE.asm"
 
 ; Stage 3 starts!
 %include "STAGE_3.asm"

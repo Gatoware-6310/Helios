@@ -133,7 +133,7 @@ align 4
 disk_address_packet:
     db 0x10 ; PACKET SIZE
     db 0x00 ; RESERVED
-    dw 0x0004 ; READ 4 SECTORS
+    dw 0x0008 ; READ 8 SECTORS
     dw 0x7E00 ; DESTINATION OFFSET
     dw 0x0000 ; DESTINATION SEGMENT (0x7E00 is still in the first 64kib of ram so this is fine)
     dq 0x0000000000000001 ; STARTING LBA (we're starting at the first one)
