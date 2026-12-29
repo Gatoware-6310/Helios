@@ -29,7 +29,6 @@ protected_mode:
     call print32
 
 
-
     call checkCPUID ; Check if we even support CPUID
     test ax, ax
     jz .unsupported
@@ -38,7 +37,7 @@ protected_mode:
     cpuid
 
     cmp eax, 0x80000001
-    jb .unsupported
+    jnb .unsupported
 
     mov eax, 0x80000001 ; Extended CPU features
     cpuid

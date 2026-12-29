@@ -4,6 +4,8 @@ VGA_START  equ 0xB8000
 VGA_END  equ 0xB8F9F
 VGA_SIZE equ VGA_END - VGA_START + 1
 
+FONT_SCALE equ 2
+
 ; TAKES: edi: x, esi: y, edx: color
 putpixel:
     movzx eax, word [framebuffer_pitch]
@@ -13,6 +15,7 @@ putpixel:
     ret
 
 ; TAKES: edi (ASCII character)
+
 putchar:
     cmp edi, 0
     je .skip
@@ -26,7 +29,7 @@ putchar:
     imul edi, 10
     add eax, edi ; Get the glyph address
 
-    movzx ebx, byte [eax] ; Get the glyph width
+    movzx ebx, byte [eax] ; Get the original glyph width
     inc eax ; Point to the first bitmap row
 
     mov edi, [framebuffer]
@@ -38,30 +41,54 @@ putchar:
         mov cl, [eax] ; Get the current bitmap row
         mov ch, 10000b ; Start at the leftmost bit
 
-        xor esi, esi ; Current column
+        xor esi, esi ; Current glyph column
 
         .column:
-            test cl, ch ; Check if the pixel is set
+            test cl, ch
             jz .skip_pixel
 
-            mov dword [edi + esi * 4], 0x00FFFFFF
+            pushad ; Push every (general purpose) register
+
+            imul esi, FONT_SCALE * 4
+            add edi, esi ; Get the scaled pixel address
+
+            mov edx, FONT_SCALE
+
+            .pixel_row:
+                mov ecx, FONT_SCALE
+                mov esi, edi
+
+                .pixel_column:
+                    mov dword [esi], 0x00FFFFFF
+                    add esi, 4
+                    dec ecx
+                    jnz .pixel_column
+
+                movzx ecx, word [framebuffer_pitch]
+                add edi, ecx
+
+                dec edx
+                jnz .pixel_row
+
+            popad ; Pop every (general purpose) register
 
             .skip_pixel:
-                shr ch, 1 ; Move to the next bit
+                shr ch, 1
                 inc esi
                 cmp esi, ebx
                 jb .column
 
         movzx ecx, word [framebuffer_pitch]
-        add edi, ecx ; Move down one pixel row
+        imul ecx, FONT_SCALE
+        add edi, ecx ; Move down by the scaled row height
 
-        inc eax ; Get the next bitmap row
+        inc eax
         dec edx
         jnz .row
 
     ; Advance the cursor
-    shl ebx, 2 ; Convert glyph width to bytes
-    add ebx, 4 ; Add one pixel of spacing
+    inc ebx ; Add one pixel of spacing
+    imul ebx, 4 * FONT_SCALE
     add dword [cursor], ebx
 
     movzx eax, word [framebuffer_pitch]
@@ -76,7 +103,6 @@ putchar:
 
     .skip:
         ret
-
 reset_cursor:
     mov dword [cursor], 0
     ret
@@ -120,7 +146,7 @@ nextline:
     xor edx, edx
     div ecx ; Get the current pixel row
 
-    add eax, 10 ; Move down one line of text
+    add eax, 10 * FONT_SCALE ; Move down one line of text
     imul eax, ecx ; Convert back into a byte offset
 
     mov [cursor], eax
