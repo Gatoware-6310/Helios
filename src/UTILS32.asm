@@ -7,150 +7,165 @@ VGA_SIZE equ VGA_END - VGA_START + 1
 ; TAKES: edi: x, esi: y, edx: color
 putpixel:
     movzx eax, word [framebuffer_pitch]
-    imul esi, eax ; Multiply Y by the width
-    mov eax, [framebuffer] ; Save the framebuffer address in a register
-    add eax, esi
-    mov dword [eax + edi * 4], edx ; Do some math to get the byte offset
+    imul eax, esi ; Multiply Y by the pitch
+    add eax, [framebuffer]
+    mov dword [eax + edi * 4], edx
     ret
 
+; TAKES: edi (ASCII character)
 putchar:
-    or edi, 0x0F00 ; Set the foreground and background with a bitwise op trick
-
-    cmp edi, 0x0F00
+    cmp edi, 0
     je .skip
 
-    mov eax, [cursor] ; Put the cursor's value into eax
-    mov word [eax], di ; Move the value of edi 
-    add dword [cursor], 2 ; Increment the value of the cursor, we have to do this by two because each character is a word
+    cmp edi, 127
+    ja .skip
 
-    cmp dword [cursor], VGA_END
-    jae reset_cursor ; We're retting anyway
+    pushad
+
+    lea eax, [font]
+    imul edi, 10
+    add eax, edi ; Get the glyph address
+
+    movzx ebx, byte [eax] ; Get the glyph width
+    inc eax ; Point to the first bitmap row
+
+    mov edi, [framebuffer]
+    add edi, [cursor]
+
+    mov edx, 9 ; Number of rows in the glyph
+
+    .row:
+        mov cl, [eax] ; Get the current bitmap row
+        mov ch, 10000b ; Start at the leftmost bit
+
+        xor esi, esi ; Current column
+
+        .column:
+            test cl, ch ; Check if the pixel is set
+            jz .skip_pixel
+
+            mov dword [edi + esi * 4], 0x00FFFFFF
+
+            .skip_pixel:
+                shr ch, 1 ; Move to the next bit
+                inc esi
+                cmp esi, ebx
+                jb .column
+
+        movzx ecx, word [framebuffer_pitch]
+        add edi, ecx ; Move down one pixel row
+
+        inc eax ; Get the next bitmap row
+        dec edx
+        jnz .row
+
+    ; Advance the cursor
+    shl ebx, 2 ; Convert glyph width to bytes
+    add ebx, 4 ; Add one pixel of spacing
+    add dword [cursor], ebx
+
+    movzx eax, word [framebuffer_pitch]
+    imul eax, 768
+    cmp dword [cursor], eax
+    jb .done
+
+    call reset_cursor
+
+    .done:
+        popad
 
     .skip:
-        call set_hardware_cursor ; So much stuff every char ahhhhhhhh but I guess that's what the interrupt did anyway
-
-    ret
+        ret
 
 reset_cursor:
-    mov dword [cursor], 0xB8000
-    call set_hardware_cursor
-    ret
-
-set_hardware_cursor:
-    mov ebx, [cursor]
-    sub ebx, VGA_START ; Turn bx into a character offset instead of a byte address
-    shr ebx, 1 ; Divide by 2 (shr num, 1 is a trick to divide by 1) because every character is two bytes
-
-    mov dx, 0x3D4 ; CRT controller register select
-    mov al, 0x0E ; Select the high byte
-    out dx, al ; Send the value, basically tell it we're gonna write to the high byte
-
-    inc dx ; Increment the address, selecting the data writing mode basically
-    mov al, bh ; Write the high bytes of bx
-    out dx, al ; Output!
-
-    dec dx ; Back to the register select
-    mov al, 0x0F ; Select the low byte
-    out dx, al ; Tell it we're writing the low byte
-
-    inc dx ; Back to data writing mode
-    mov al, bl ; Move the low bytes of bx
-    out dx, al ; Output!
-
-    ret ; return
-
-clear_screen:
-    call reset_cursor ; Reset the cursor first
-    mov ecx, VGA_SIZE / 2 ; Set ecx to the size, divide it by two because VGA_SIZE measures bytes, not characters (every character is 2 bytes)
-
-    .loop:
-        mov edi, ' ' ; Set it to just a space
-        call putchar ; Call this
-
-        dec ecx ; If we've gone through everything, yeah
-        jnz .loop
-
-    call reset_cursor ; Reset the cursor once we're done
+    mov dword [cursor], 0
     ret
 
 get_ps2_scancode:
     in al, 0x64 ; Get the status
-    test al, 1 ; Check bit 0 of the status to ensure that there's data to read
-    jz get_ps2_scancode ; Loop if not (this is a blocking function)
+    test al, 1 ; Check if there's data to read
+    jz get_ps2_scancode
 
-    in al, 0x60 ; Check the data if there is data to read, this also
-        
-    ; Ignore the break codes for now (whenever you release a key, it's also a scancode)
-    test al, 0x80 ; Check if bit 7 is set, this makes it a scancode
-    jnz get_ps2_scancode ; Return back here
+    in al, 0x60 ; Read the data
+
+    test al, 0x80 ; Ignore break codes
+    jnz get_ps2_scancode
 
     ret
 
-get_ascii_from_scancode: ; TAKES: al (scancode)
+; TAKES: al (scancode)
+get_ascii_from_scancode:
     cmp al, 0x1C
     je .enter
 
-    movzx bx, al
-    add bx, scancode_to_ascii
-    mov al, [bx]
+    cmp al, 0x58
+    ja .unsupported
 
+    movzx ebx, al
+    add ebx, scancode_to_ascii
+    mov al, [ebx]
     ret
 
     .enter:
         call nextline
 
-        mov al, 0x00 ; Return nothing
+    .unsupported:
+        xor al, al
         ret
 
 nextline:
     mov eax, [cursor]
-    sub eax, VGA_START
+    movzx ecx, word [framebuffer_pitch]
 
-    xor dx, dx
-    mov cx, 160
-    div cx ; dx is now the byte offset within current row
+    xor edx, edx
+    div ecx ; Get the current pixel row
 
-    mov eax, 160
-    sub ax, dx
-    add [cursor], eax
+    add eax, 10 ; Move down one line of text
+    imul eax, ecx ; Convert back into a byte offset
+
+    mov [cursor], eax
+
+    imul ecx, 768
+    cmp eax, ecx
+    jae reset_cursor
 
     ret
 
 print32: ; Basic print loop, uses C strings/null terminators
     .loop:
-        movzx di, byte [si] ; movzx resets leftover bits
-        cmp di, 0
+        movzx edi, byte [esi]
+        cmp edi, 0
         je .done
-        cmp di, 10
+
+        cmp edi, 10
         je .enter
 
+        call putchar
         jmp .continue
 
         .enter:
             call nextline
-            mov di, 0
-        .continue:
-            call putchar
 
-        inc si
-        jmp .loop
+        .continue:
+            inc esi
+            jmp .loop
+
     .done:
         ret
 
 cursor:
-    dd VGA_START
+    dd 0
 
-; This is from online
 scancode_to_ascii:
-    db 0,    0x1B, '1',  '2',  '3',  '4',  '5',  '6'   ; 0x00 - 0x07 (0x01 = ESC)
-    db '7',  '8',  '9',  '0',  '-',  '=',  0x08, 0x09  ; 0x08 - 0x0F (0x0E = Backspace, 0x0F = Tab)
-    db 'q',  'w',  'e',  'r',  't',  'y',  'u',  'i'   ; 0x10 - 0x17
-    db 'o',  'p',  '[',  ']',  0x0D, 0,    'a',  's'   ; 0x18 - 0x1F (0x1C = Enter, 0x1D = LCtrl)
-    db 'd',  'f',  'g',  'h',  'j',  'k',  'l',  ';'   ; 0x20 - 0x27
-    db "'",  '`',  0,    '\',  'z',  'x',  'c',  'v'   ; 0x28 - 0x2F (0x2A = LShift)
-    db 'b',  'n',  'm',  ',',  '.',  '/',  0,    '*'   ; 0x30 - 0x37 (0x36 = RShift, 0x37 = Keypad *)
-    db 0,    ' ',  0,    0,    0,    0,    0,    0     ; 0x38 - 0x3F (0x38 = LAlt, 0x39 = Space, 0x3A = CapsLock, F1-F5)
-    db 0,    0,    0,    0,    0,    0,    0,    '7'   ; 0x40 - 0x47 (F6-F10, NumLock, ScrollLock, Keypad 7)
-    db '8',  '9',  '-',  '4',  '5',  '6',  '+',  '1'   ; 0x48 - 0x4F (Keypad 8, 9, -, 4, 5, 6, +, 1)
-    db '2',  '3',  '0',  '.',  0,    0,    0,    0     ; 0x50 - 0x57 (Keypad 2, 3, 0, ., SysRq, -, -, F11)
-    db 0                                               ; 0x58        (F12)
+    db 0,    0x1B, '1',  '2',  '3',  '4',  '5',  '6'
+    db '7',  '8',  '9',  '0',  '-',  '=',  0x08, 0x09
+    db 'q',  'w',  'e',  'r',  't',  'y',  'u',  'i'
+    db 'o',  'p',  '[',  ']',  0x0D, 0,    'a',  's'
+    db 'd',  'f',  'g',  'h',  'j',  'k',  'l',  ';'
+    db "'",  '`',  0,    '\',  'z',  'x',  'c',  'v'
+    db 'b',  'n',  'm',  ',',  '.',  '/',  0,    '*'
+    db 0,    ' ',  0,    0,    0,    0,    0,    0
+    db 0,    0,    0,    0,    0,    0,    0,    '7'
+    db '8',  '9',  '-',  '4',  '5',  '6',  '+',  '1'
+    db '2',  '3',  '0',  '.',  0,    0,    0,    0
+    db 0

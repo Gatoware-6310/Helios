@@ -23,15 +23,12 @@ protected_mode:
 
     mov ax, [boot_drive]
 
-    call clear_screen
+    call reset_cursor
 
     lea si, in_protected_mode_message
     call print32
 
-    mov edi, 100
-    mov esi, 100
-    mov edx, 0x00FFFFFF
-    call putpixel
+
 
     call checkCPUID ; Check if we even support CPUID
     test ax, ax

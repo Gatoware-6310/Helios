@@ -231,6 +231,7 @@ gdt_pointer:
 
 %include "A20.asm"
 %include "VBE.asm"
+%include "FONT.asm"
 
 ; Stage 3 starts!
 %include "STAGE_3.asm"
