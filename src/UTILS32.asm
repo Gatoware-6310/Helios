@@ -4,6 +4,15 @@ VGA_START  equ 0xB8000
 VGA_END  equ 0xB8F9F
 VGA_SIZE equ VGA_END - VGA_START + 1
 
+; TAKES: edi: x, esi: y, edx: color
+putpixel:
+    movzx eax, word [framebuffer_pitch]
+    imul esi, eax ; Multiply Y by the width
+    mov eax, [framebuffer] ; Save the framebuffer address in a register
+    add eax, esi
+    mov dword [eax + edi * 4], edx ; Do some math to get the byte offset
+    ret
+
 putchar:
     or edi, 0x0F00 ; Set the foreground and background with a bitwise op trick
 

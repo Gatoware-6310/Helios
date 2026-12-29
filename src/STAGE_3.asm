@@ -1,4 +1,3 @@
-; WE STILL HAVE ACCESS TO: `boot_drive`, A VARIABLE IN MEMORY
 bits 32
 
 ; Allocating space for the pages, let's just hope that E280 lets us use this
@@ -28,6 +27,11 @@ protected_mode:
 
     lea si, in_protected_mode_message
     call print32
+
+    mov edi, 100
+    mov esi, 100
+    mov edx, 0x00FFFFFF
+    call putpixel
 
     call checkCPUID ; Check if we even support CPUID
     test ax, ax
