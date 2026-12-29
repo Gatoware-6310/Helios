@@ -20,6 +20,9 @@ putchar:
     cmp edi, 0
     je .skip
 
+    cmp edi, 10
+    je nextline
+
     cmp edi, 127
     ja .skip
 
@@ -31,6 +34,29 @@ putchar:
 
     movzx ebx, byte [eax] ; Get the original glyph width
     inc eax ; Point to the first bitmap row
+
+    ; Wrap before drawing if the glyph would cross the right edge
+    push eax
+    mov eax, [cursor]
+    movzx ecx, word [framebuffer_pitch]
+    xor edx, edx
+    div ecx
+    lea edi, [ebx + 1]
+    imul edi, FONT_SCALE * 4
+    add edi, edx
+    cmp edi, 1024 * 4
+    jb .check_height
+    call nextline
+    .check_height:
+        mov eax, [cursor]
+        xor edx, edx
+        movzx ecx, word [framebuffer_pitch]
+        div ecx
+        cmp eax, 768 - 9 * FONT_SCALE
+        jbe .fits
+        call reset_cursor
+    .fits:
+        pop eax
 
     mov edi, [framebuffer]
     add edi, [cursor]
