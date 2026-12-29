@@ -10,8 +10,6 @@ LOGO_LEN equ LOGO_WIDTH * LOGO_HEIGHT
 
 LONG_MODE:
     mov rsp, 0x7C00 ; Init the 64 bit stack
-    lea rsi, message64
-    call print64
 
     .forever:
         ; Fill the framebuffer with the background color of the logo
@@ -58,6 +56,10 @@ LONG_MODE:
 
             dec edx
             jnz .logo_loop
+        
+            lea rsi, message64
+            call print64
+
 
         lea rsi, lastmessage
         call print64
