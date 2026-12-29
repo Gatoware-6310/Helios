@@ -54,10 +54,10 @@ initFramebuffer:
         test word [mode_info], 1 << 7 ; Check the seventh bit, if it's linear
         jz .continue_loop
 
-        cmp word [mode_info + 0x12], 1920 ; Check the horizontal resolution (we're targetting 1920x1080 for now)
+        cmp word [mode_info + 0x12], 1024 ; Check the horizontal resolution (we're targetting 1024x768 for now)
         jne .continue_loop
 
-        cmp word [mode_info + 0x14], 1080 ; Vertical
+        cmp word [mode_info + 0x14], 768 ; Vertical
         jne .continue_loop
 
         cmp byte [mode_info + 0x19], 32 ; Check bits per pixel
@@ -69,6 +69,9 @@ initFramebuffer:
         ; If we've got here, we have a proper framebuffer!!!
         mov eax, [mode_info + 0x28] ; Framebuffer pointer offset
         mov [framebuffer], eax ; The framebuffer!!!!!!!
+
+        mov ax, [mode_info + 0x10] ; Save this aswell, important
+        mov [framebuffer_pitch], ax
 
         lea si, IT_WORKED
         call [print]
@@ -127,8 +130,8 @@ enabling_didnt_work_message:
 no_suitable_mode_message:
     db "There was no suitable mode :(", 13, 10, 0
 
-mode_info_returning_didnt_work:
+mode_info_returning_didnt_work_message:
     db "Returning the mode info didn't work :(", 13, 10, 0
-    
+
 IT_WORKED:
     db "IT WORKED!!!!", 13, 10, 0

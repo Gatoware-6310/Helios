@@ -1,6 +1,8 @@
 bits 16 ; Tell NASM we're executing in 16 bit real mode
 org 0x7C00 ; Tell NASM we're going to load into memory at 0x7C00
 
+LOGO_BUFFER equ 0x20000 ; It's pretty stupid to do this in stage 1 but idc
+
 start:
     cli ; Disable external hardware interrupts temporarily
     jmp 0x0000:initialize ; Normalize the code segment register with a far jump
@@ -42,8 +44,27 @@ handoff: ; Get to stage 2
         mov ah, 0x42 ; Extended disk reads
         mov dl, [boot_drive] ; Boot drive
         lea si, disk_address_packet ; Address to disk_address_packet
-        ; ds should already be initialized
+        ; ds should already be initialized, the int shouldn't clobber it but we'll use the stack to be safe
+        push ds
         int 0x13 ; Disk services "syscall"
+        pop ds
+
+        ; LOAD THE LOGO ASWELL
+        mov ah, 0x42 ; Extended disk reads
+        mov dl, [boot_drive]
+        lea si, logo_firstpart_disk_address_packet
+        push ds
+        int 0x13 ; Disk services "syscall"
+        pop ds
+
+
+        mov ah, 0x42 ; Extended disk reads
+        mov dl, [boot_drive]
+        lea si, logo_secondpart_disk_address_packet
+        push ds
+        int 0x13 ; Disk services "syscall"
+        pop ds
+
 
         jc .disk_read_error ; Print and halt if there was an error
         
@@ -137,6 +158,23 @@ disk_address_packet:
     dw 0x7E00 ; DESTINATION OFFSET
     dw 0x0000 ; DESTINATION SEGMENT (0x7E00 is still in the first 64kib of ram so this is fine)
     dq 0x0000000000000001 ; STARTING LBA (we're starting at the first one)
+
+; no idea if this'll fit
+logo_firstpart_disk_address_packet:
+    db 0x10 ; PACKET SIZE
+    db 0x00 ; RESERVED
+    dw 0x007F ; 127 sectors
+    dw 0x0000 ; DESTINATION OFFSET
+    dw LOGO_BUFFER / 16 ; cuz the actual address is outside of like yk
+    dq 0x0000000000000009 ; STARTING LBA, this should be the ninth probably
+
+logo_secondpart_disk_address_packet:
+    db 0x10 ; PACKET SIZE
+    db 0x00 ; RESERVED
+    dw 0x0010
+    dw 0x0000 ; DESTINATION OFFSET
+    dw (LOGO_BUFFER + 127 * 512) / 16 ; cuz the actual address is outside of like yk
+    dq 9 + 127 ; STARTING LBA, this should be 9 + 127 cuz we read 127 the first time
 
 times 510 - ($ - $$) db 0 ; Pad the binary until it reaches 510 bytes
 db 0x55 ; Then add these two bytes to make it bootable

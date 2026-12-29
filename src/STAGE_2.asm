@@ -128,6 +128,9 @@ start:
 framebuffer:
     dd 0
 
+framebuffer_pitch:
+    dw 0
+
 print:
     dw 0
 get_error:

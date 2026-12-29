@@ -1,5 +1,8 @@
 bits 64
 
+; Basically everything here is useless until i port it to the framebuffer
+; TODO: do that
+
 putchar64:
     or edi, 0x0F00 ; Set the foreground and background with a bitwise op trick
 

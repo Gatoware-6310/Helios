@@ -7,6 +7,9 @@ BUILD = build
 STAGE2_SECTORS = 8
 STAGE2_SIZE = $(shell expr $(STAGE2_SECTORS) \* 512)
 
+LOGO_SECTORS = 143
+LOGO_SIZE = $(shell expr $(LOGO_SECTORS) \* 512)
+
 .PHONY: all run clean
 
 all: $(BUILD)/helios.img
@@ -23,7 +26,13 @@ $(BUILD)/stage2.bin: $(SRC)/STAGE_2.asm $(wildcard $(SRC)/*.asm) | $(BUILD)
 		{ echo "Error: Stage 2 exceeds $(STAGE2_SIZE) bytes"; rm -f $@; exit 1; }
 	truncate -s $(STAGE2_SIZE) $@
 
-$(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin
+$(BUILD)/helios_boot.bin: $(SRC)/assets/helios_boot.bin | $(BUILD)
+	cp $< $@
+	@test $$(stat -c%s $@) -le $(LOGO_SIZE) || \
+		{ echo "Error: Logo exceeds $(LOGO_SIZE) bytes"; rm -f $@; exit 1; }
+	truncate -s $(LOGO_SIZE) $@
+
+$(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/helios_boot.bin
 	cat $^ > $@
 
 run: all
@@ -36,13 +45,14 @@ clean:
 # Keep the normal boot image unchanged; the A20 failure image is only for the demo.
 DEMO_DIR ?= dist
 .PHONY: demo
+
 $(BUILD)/stage2-a20-failure.bin: $(SRC)/STAGE_2.asm $(wildcard $(SRC)/*.asm) | $(BUILD)
 	$(ASM) -DHELIOS_DEMO_A20_FAILURE=1 -f bin -I $(SRC)/ $< -o $@
 	@test $$(stat -c%s $@) -le $(STAGE2_SIZE) || \
 		{ echo "Error: Stage 2 exceeds $(STAGE2_SIZE) bytes"; rm -f $@; exit 1; }
 	truncate -s $(STAGE2_SIZE) $@
 
-$(BUILD)/helios-a20-failure.img: $(BUILD)/stage1.bin $(BUILD)/stage2-a20-failure.bin
+$(BUILD)/helios-a20-failure.img: $(BUILD)/stage1.bin $(BUILD)/stage2-a20-failure.bin $(BUILD)/helios_boot.bin
 	cat $^ > $@
 
 demo: $(BUILD)/helios.img $(BUILD)/helios-a20-failure.img
