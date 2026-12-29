@@ -31,6 +31,11 @@ checkA20: ; Returns 1 in ax if A20 is enabled, 0 if not
         pop bx
         pop es
         pop ds
+
+%ifdef HELIOS_DEMO_A20_FAILURE
+        xor ax, ax ; For the website demo only, act like A20 is still disabled after every attempt
+%endif
+
         popf
         ret
 

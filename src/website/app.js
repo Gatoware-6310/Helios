@@ -216,37 +216,42 @@ const biosOptions = [
     [$('disk-reads'), 'read-error'],
     [$('e820'), 'e820-error'],
     [$('smap'), 'smap-error'],
-    [$('a20-query'), 'a20-query-error'],
-    [$('a20-enable'), 'a20-enable-error'],
 ];
-const configNote = $('config-note'),
+const a20Option = $('a20'),
+    configNote = $('config-note'),
     architectureOptions = Array.from(document.querySelectorAll('input[name="architecture"]'));
 let currentArchitecture = null;
 const selectedArchitecture = () => architectureOptions.find((option) => option.checked).value;
 function setBootControlsDisabled(disabled) {
     load.disabled = disabled;
+    a20Option.disabled = disabled;
     for (const [option] of biosOptions) option.disabled = disabled;
     for (const option of architectureOptions) option.disabled = disabled;
 }
 const emulator32 = window.V86;
-let currentBios = null;
+let currentBios = null, currentImage = null;
 function selectedBios() {
     const fault = biosOptions.find(([option]) => !option.checked);
     return fault ? `demo-bios/seabios-${fault[1]}.bin` : 'emulator/seabios.bin';
 }
+function selectedImage() {
+    return a20Option.checked ? 'helios.img' : 'helios-a20-failure.img';
+}
 function updateConfig() {
     configNote.textContent =
-        ready && (selectedBios() !== currentBios || selectedArchitecture() !== currentArchitecture)
+        ready && (selectedBios() !== currentBios || selectedImage() !== currentImage || selectedArchitecture() !== currentArchitecture)
             ? 'Reboot to apply changes!'
             : '';
 }
 for (const [option] of biosOptions) option.addEventListener('change', updateConfig);
 architectureOptions.forEach((option) => option.addEventListener('change', updateConfig));
+a20Option.addEventListener('change', updateConfig);
 async function start() {
     if (busy) return;
     const bios = selectedBios();
+    const image = selectedImage();
     const architecture = selectedArchitecture();
-    if (ready && bios === currentBios && architecture === currentArchitecture) {
+    if (ready && bios === currentBios && image === currentImage && architecture === currentArchitecture) {
         vm.restart();
         vm.run();
         caps = false;
@@ -272,7 +277,7 @@ async function start() {
             document.createElement('canvas'),
         );
         screen.lastElementChild.style.display = 'none';
-        const response = await fetch('helios.img');
+        const response = await fetch(image);
         if (!response.ok) throw new Error('Disk image unavailable');
         const disk = new Uint8Array(16 * 1024 * 1024);
         disk.set(new Uint8Array(await response.arrayBuffer()));
@@ -298,6 +303,7 @@ async function start() {
         });
         vm.add_listener('emulator-ready', () => {
             currentBios = bios;
+            currentImage = image;
             currentArchitecture = architecture;
             ready = true;
             busy = false;

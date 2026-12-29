@@ -15,13 +15,13 @@ const emulator64Revision = '7f56102f19054d2fba042870647fd6cc0f7ea2f7';
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 
-// Assemble the current checkout without any modifications to the boot image.
+// Assemble the normal boot image and the separately named A20 failure demo.
 execFileSync('make', ['demo', 'DEMO_DIR=' + output], {
     cwd: root,
     stdio: 'inherit',
 });
 
-// Demo faults live in separate SeaBIOS ROMs, never in the boot image.
+// BIOS service faults live in separate SeaBIOS ROMs.
 execFileSync(
     'python3',
     [join(website, 'demo-bios', 'build.py'), join(output, 'demo-bios')],
@@ -103,5 +103,12 @@ if (
     image.readUInt16LE(510) !== 0xaa55
 )
     throw new Error('Invalid or modified boot image: helios.img');
+const failureImage = await readFile(join(output, 'helios-a20-failure.img'));
+if (
+    failureImage.equals(image) ||
+    failureImage.length !== image.length ||
+    failureImage.readUInt16LE(510) !== 0xaa55
+)
+    throw new Error('Invalid A20 failure demo image');
 await writeFile(join(output, '.nojekyll'), '');
 console.log('Minified website built in ' + output);

@@ -66,14 +66,16 @@ try {
     }
     // Boot the real image as well: unsupported BIOS A20 calls shouldn't stop it.
     const image = await readFile(resolve(website, '../../build/helios.img'));
-    const expectedMessage = 'Your CPU does not support 64 bit long mode!';
-    for (const bios of [
-        join(emulator, 'seabios.bin'),
-        join(firmware, 'seabios-a20-query-error.bin'),
-        join(firmware, 'seabios-a20-enable-error.bin'),
+    const failureImage = await readFile(resolve(website, '../../build/helios-a20-failure.img'));
+    const normalMessage = 'Your CPU does not support 64 bit long mode!';
+    for (const [bios, bootImage, expectedMessage] of [
+        [join(emulator, 'seabios.bin'), image, normalMessage],
+        [join(firmware, 'seabios-a20-query-error.bin'), image, normalMessage],
+        [join(firmware, 'seabios-a20-enable-error.bin'), image, normalMessage],
+        [join(emulator, 'seabios.bin'), failureImage, 'Failed to enable A20!'],
     ]) {
         const disk = new Uint8Array(16 * 1024 * 1024);
-        disk.set(image);
+        disk.set(bootImage);
         const vm = new V86({
             wasm_path: join(website, 'node_modules/v86/build/v86.wasm'),
             memory_size: 32 * 1024 * 1024,
@@ -100,7 +102,7 @@ try {
                         resolve();
                 });
             });
-            console.log(bios + ': Helios reached Stage 3');
+            console.log(bios + ': Helios displayed ' + expectedMessage);
         } finally {
             clearTimeout(timer);
             await vm.destroy();

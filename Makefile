@@ -33,9 +33,18 @@ clean:
 	rm -rf $(BUILD)
 
 
-# Website demo uses the same unmodified boot image as the normal build.
+# Keep the normal boot image unchanged; the A20 failure image is only for the demo.
 DEMO_DIR ?= dist
 .PHONY: demo
-demo: $(BUILD)/helios.img
+$(BUILD)/stage2-a20-failure.bin: $(SRC)/STAGE_2.asm $(wildcard $(SRC)/*.asm) | $(BUILD)
+	$(ASM) -DHELIOS_DEMO_A20_FAILURE=1 -f bin -I $(SRC)/ $< -o $@
+	@test $$(stat -c%s $@) -le $(STAGE2_SIZE) || \
+		{ echo "Error: Stage 2 exceeds $(STAGE2_SIZE) bytes"; rm -f $@; exit 1; }
+	truncate -s $(STAGE2_SIZE) $@
+
+$(BUILD)/helios-a20-failure.img: $(BUILD)/stage1.bin $(BUILD)/stage2-a20-failure.bin
+	cat $^ > $@
+
+demo: $(BUILD)/helios.img $(BUILD)/helios-a20-failure.img
 	mkdir -p $(DEMO_DIR)
-	cp $< $(DEMO_DIR)/
+	cp $^ $(DEMO_DIR)/
