@@ -11,6 +11,9 @@ putpixel64:
 
 ; TAKES: edi (ASCII character)
 putchar64:
+    cmp edi, 10
+    je nextline64
+
     cmp edi, 127
     ja .skip
     test edi, edi
@@ -34,6 +37,29 @@ putchar64:
     test ebx, ebx
     jz .done
     inc rax
+
+    ; Wrap before drawing if the glyph would cross the right edge
+    push rax
+    mov eax, [cursor]
+    movzx ecx, word [framebuffer_pitch]
+    xor edx, edx
+    div ecx
+    lea edi, [ebx + 1]
+    imul edi, FONT_SCALE * 4
+    add edi, edx
+    cmp edi, 1024 * 4
+    jb .check_height
+    call nextline64
+    .check_height:
+        mov eax, [cursor]
+        xor edx, edx
+        movzx ecx, word [framebuffer_pitch]
+        div ecx
+        cmp eax, 768 - 9 * FONT_SCALE
+        jbe .fits
+        call reset_cursor64
+    .fits:
+        pop rax
 
     movzx r8d, word [framebuffer_pitch]
     mov edi, [framebuffer]
