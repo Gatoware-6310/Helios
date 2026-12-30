@@ -57,18 +57,19 @@ LONG_MODE:
             dec edx
             jnz .logo_loop
         
-            lea rsi, message64
+            lea rdi, message64
             call print64
 
 
-        lea rsi, lastmessage
+        lea rdi, lastmessage
         call print64
 
         .loop:
             call get_ps2_scancode64
+            mov dil, al
+            
             call get_ascii_from_scancode64
 
-            movzx edi, al
             call putchar64
 
         jmp .loop ; Make sure we stay here forever for now

@@ -98,8 +98,10 @@ handoff: ; Get to stage 2
         jmp halt
 
 halt:
-    hlt
-    jmp halt
+    cli
+    .hlt:
+        hlt
+        jmp .hlt
 
 ; UTILS
 

@@ -19,16 +19,7 @@ putchar64:
     test edi, edi
     jz .skip
 
-    push rax
     push rbx
-    push rcx
-    push rdx
-    push rsi
-    push rdi
-    push r8
-    push r9
-    push r10
-    push r11
 
     lea rax, [font]
     imul edi, 10
@@ -50,6 +41,7 @@ putchar64:
     cmp edi, 1024 * 4
     jb .check_height
     call nextline64
+
     .check_height:
         mov eax, [cursor]
         xor edx, edx
@@ -58,6 +50,7 @@ putchar64:
         cmp eax, 768 - 9 * FONT_SCALE
         jbe .fits
         call reset_cursor64
+
     .fits:
         pop rax
 
@@ -116,19 +109,11 @@ putchar64:
     call reset_cursor64
 
     .done:
-        pop r11
-        pop r10
-        pop r9
-        pop r8
-        pop rdi
-        pop rsi
-        pop rdx
-        pop rcx
         pop rbx
-        pop rax
 
     .skip:
         ret
+        
 
 reset_cursor64:
     mov dword [cursor], 0
@@ -144,17 +129,21 @@ get_ps2_scancode64:
     jnz get_ps2_scancode64
     ret
 
-; TAKES: al (scancode)
+; TAKES: dil (scancode)
 get_ascii_from_scancode64:
-    cmp al, 0x1C
+    cmp dil, 0x1C
     je .enter
 
-    cmp al, 0x58
+    cmp dil, 0x58
     ja .unsupported
 
-    movzx ebx, al
+    push rbx ; We need to save rbx
+    movzx ebx, dil
     add rbx, scancode_to_ascii
-    mov al, [rbx]
+    mov dil, [rbx]
+    pop rbx
+
+    mov al, dil ; Make sure we're systemv abi conformant! returns are in al
     ret
 
     .enter:
@@ -180,24 +169,21 @@ nextline64:
     jae reset_cursor64
     ret
 
-print64:
+print64: ; TAKES: rdi (must be null terminated)
+    push rbx
+    mov rbx, rdi
+
     .loop:
-        movzx edi, byte [rsi]
+        movzx edi, byte [rbx]
         test edi, edi
         jz .done
 
-        cmp edi, 10
-        je .enter
-
         call putchar64
-        jmp .continue
+        inc rbx
+        jmp .loop
 
-        .enter:
-            call nextline64
-
-        .continue:
-            inc rsi
-            jmp .loop
+        ; Putchar handles enters now
 
     .done:
+        pop rbx
         ret

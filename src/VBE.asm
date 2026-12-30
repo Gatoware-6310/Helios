@@ -87,30 +87,29 @@ initFramebuffer:
         jne .enabling_didnt_work
         ret
 
-        .continue_loop
-            add si, 2 ; Increment the pointer by 2, every mode is a word
-            dec bx ; loop
-            jne .loop
-
-    jmp $
-
     .vbe_unsupported:
         lea si, vbe_unsupported_message
         call [print]
-        jmp $
+        jmp HALT
     .mode_info_returning_didnt_work:
         lea si, mode_info_returning_didnt_work_message
         call [print]
-        jmp $
+        jmp HALT
     .enabling_didnt_work:
         lea si, enabling_didnt_work_message
         call [print]
-        jmp $
+        jmp HALT
     .no_suitable_mode:
         lea si, no_suitable_mode_message
         call [print]
-        jmp $
-    
+        jmp HALT
+
+HALT:
+    cli
+    .halt:
+        hlt
+        jmp .halt
+
 vbe_info: ; Define a 512 byte buffer
     db "VBE2" ; This tells the bios we need VBE2 information
     times 508 db 0
