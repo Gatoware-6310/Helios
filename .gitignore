@@ -9,6 +9,9 @@
 !/src/website/emulator/*.bin
 node_modules/
 
+# Logo
+!/src/assets/helios_boot.bin
+
 # Debugging artifacts
 *.log
 *.dump
