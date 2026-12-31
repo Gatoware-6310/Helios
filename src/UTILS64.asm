@@ -1,6 +1,6 @@
 bits 64
 
-; TAKES: rsi: x, rsi: y, edx: color
+; TAKES: rdi: x, rsi: y, edx: color
 putpixel64: ; 0
     movzx eax, word [framebuffer_pitch]
     imul rax, rsi
@@ -9,14 +9,60 @@ putpixel64: ; 0
     mov dword [rax + rdi * 4], edx
     ret
 
-; TAKES: rdi, function 
+; TAKES: edi, function 
 getfunctionaddresses: ; 1
+    test edi, edi
+    jz .zero
+    cmp edi, 1
+    je .one
+    cmp edi, 2
+    je .two
+    cmp edi, 3
+    je .three
+    cmp edi, 4
+    je .four
+    cmp edi, 5
+    je .five
+    cmp edi, 6
+    je .six
+    cmp edi, 7
+    je .seven
+
+    xor eax, eax
+    ret
+
+    .zero:
+        lea rax, [putpixel64]
+        ret
+    .one:
+        lea rax, [getfunctionaddresses]
+        ret
+    .two:
+        lea rax, [putchar64]
+        ret
+    .three:
+        lea rax, [reset_cursor64]
+        ret
+    .four:
+        lea rax, [get_ps2_scancode64]
+        ret
+    .five:
+        lea rax, [get_ascii_from_scancode64]
+        ret
+    .six:
+        lea rax, [nextline64]
+        ret
+    .seven:
+        lea rax, [print64]
+        ret
 
 
-; TAKES: edi (ASCII character)
+; TAKES: dil (ASCII character)
 putchar64: ; 2
+    movzx edi, dil
+
     cmp edi, 10
-    je nextline64
+    je nextline64 ; This will ret anyway
 
     cmp edi, 127
     ja .skip

@@ -87,6 +87,10 @@ initFramebuffer:
         jne .enabling_didnt_work
         ret
 
+        .continue_loop:
+            add si, 2
+            jmp .loop
+
     .vbe_unsupported:
         lea si, vbe_unsupported_message
         call [print]

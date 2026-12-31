@@ -69,6 +69,7 @@ LONG_MODE:
             mov dil, al
             
             call get_ascii_from_scancode64
+            mov dil, al
 
             call putchar64
 
