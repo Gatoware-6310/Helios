@@ -27,33 +27,38 @@ getfunctionaddresses: ; 1
     je .six
     cmp edi, 7
     je .seven
+    cmp edi, 8
+    je .eight
 
-    xor eax, eax
+    xor eax, eax ; Good practice, don't catfish the caller
     ret
 
     .zero:
-        lea rax, [putpixel64]
+        lea rax, putpixel64
         ret
     .one:
-        lea rax, [getfunctionaddresses]
+        lea rax, getfunctionaddresses
         ret
     .two:
-        lea rax, [putchar64]
+        lea rax, putchar64
         ret
     .three:
-        lea rax, [reset_cursor64]
+        lea rax, reset_cursor64
         ret
     .four:
-        lea rax, [get_ps2_scancode64]
+        lea rax, get_ps2_scancode64
         ret
     .five:
-        lea rax, [get_ascii_from_scancode64]
+        lea rax, get_ascii_from_scancode64
         ret
     .six:
-        lea rax, [nextline64]
+        lea rax, nextline64
         ret
     .seven:
-        lea rax, [print64]
+        lea rax, print64
+        ret
+    .eight:
+        lea rax, dispatcher
         ret
 
 
@@ -238,3 +243,42 @@ print64: ; 7
     .done:
         pop rbx
         ret
+
+; TAKES: rax, function
+dispatcher: ; 1
+    test rax, rax
+    jz .zero
+    cmp rax, 1
+    je .one
+    cmp rax, 2
+    je .two
+    cmp rax, 3
+    je .three
+    cmp rax, 4
+    je .four
+    cmp rax, 5
+    je .five
+    cmp rax, 6
+    je .six
+    cmp rax, 7
+    je .seven
+
+    xor eax, eax
+    ret
+
+    .zero:
+        jmp putpixel64
+    .one:
+        jmp getfunctionaddresses
+    .two:
+        jmp putchar64
+    .three:
+        jmp reset_cursor64
+    .four:
+        jmp get_ps2_scancode64
+    .five:
+        jmp get_ascii_from_scancode64
+    .six:
+        jmp nextline64
+    .seven:
+        jmp print64

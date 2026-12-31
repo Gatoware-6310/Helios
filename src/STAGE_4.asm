@@ -71,7 +71,8 @@ LONG_MODE:
             call get_ascii_from_scancode64
             mov dil, al
 
-            call putchar64
+            mov rax, 2
+            call dispatcher ; Testing this out
 
         jmp .loop ; Make sure we stay here forever for now
 
