@@ -1,7 +1,7 @@
 bits 64
 
-; TAKES: edi: x, esi: y, edx: color
-putpixel64:
+; TAKES: rsi: x, rsi: y, edx: color
+putpixel64: ; 0
     movzx eax, word [framebuffer_pitch]
     imul rax, rsi
     mov r8d, [framebuffer]
@@ -9,8 +9,12 @@ putpixel64:
     mov dword [rax + rdi * 4], edx
     ret
 
+; TAKES: rdi, function 
+getfunctionaddresses: ; 1
+
+
 ; TAKES: edi (ASCII character)
-putchar64:
+putchar64: ; 2
     cmp edi, 10
     je nextline64
 
@@ -115,11 +119,11 @@ putchar64:
         ret
         
 
-reset_cursor64:
+reset_cursor64: ; 3
     mov dword [cursor], 0
     ret
 
-get_ps2_scancode64:
+get_ps2_scancode64: ; 4
     in al, 0x64
     test al, 1
     jz get_ps2_scancode64
@@ -130,7 +134,7 @@ get_ps2_scancode64:
     ret
 
 ; TAKES: dil (scancode)
-get_ascii_from_scancode64:
+get_ascii_from_scancode64: ; 5
     cmp dil, 0x1C
     je .enter
 
@@ -153,7 +157,7 @@ get_ascii_from_scancode64:
         xor al, al
         ret
 
-nextline64:
+nextline64: ; 6
     mov eax, [cursor]
     movzx ecx, word [framebuffer_pitch]
 
@@ -169,7 +173,8 @@ nextline64:
     jae reset_cursor64
     ret
 
-print64: ; TAKES: rdi (must be null terminated)
+; TAKES: rdi (must be null terminated)
+print64: ; 7
     push rbx
     mov rbx, rdi
 
