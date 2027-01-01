@@ -48,6 +48,7 @@ handoff: ; Get to stage 2
         push ds
         int 0x13 ; Disk services "syscall"
         pop ds
+        jc .disk_read_error
 
         ; LOAD THE LOGO ASWELL
         mov ah, 0x42 ; Extended disk reads
@@ -56,6 +57,7 @@ handoff: ; Get to stage 2
         push ds
         int 0x13 ; Disk services "syscall"
         pop ds
+        jc .disk_read_error
 
         mov ah, 0x42 ; Extended disk reads
         mov dl, [boot_drive]
