@@ -29,6 +29,10 @@ getfunctionaddresses: ; 1
     je .seven
     cmp edi, 8
     je .eight
+    cmp edi, 9
+    je .nine
+    cmp edi, 10
+    je .ten
 
     xor eax, eax ; Good practice, don't catfish the caller
     ret
@@ -59,6 +63,12 @@ getfunctionaddresses: ; 1
         ret
     .eight:
         lea rax, dispatcher
+        ret
+    .nine:
+        lea rax, text_width
+        ret
+    .ten:
+        lea rax, strlen
         ret
 
 
@@ -168,7 +178,7 @@ putchar64: ; 2
 
     .skip:
         ret
-        
+
 
 reset_cursor64: ; 3
     mov dword [cursor], 0
@@ -244,6 +254,52 @@ print64: ; 7
         pop rbx
         ret
 
+strlen: ; 8
+    xor rax, rax
+    .loop:
+        cmp byte [rdi], `\0`
+        je .done
+        inc rdi
+        inc rax
+        jmp .loop
+    .done:
+        ret
+
+; TAKES: rdi (must be null terminated)
+; RETURNS: rax (width in pixels)
+text_width: ; 9
+    xor eax, eax
+    lea r8, [font]
+
+    .loop:
+        movzx ecx, byte [rdi]
+        test ecx, ecx
+        jz .done
+
+        inc rdi
+        cmp ecx, 10
+        je .done
+        cmp ecx, 127
+        ja .loop
+
+        imul ecx, 10
+        movzx edx, byte [r8 + rcx]
+        test edx, edx
+        jz .loop
+
+        inc edx
+        add rax, rdx
+        jmp .loop
+
+    .done:
+        test rax, rax
+        jz .ret
+        dec rax ; Don't include spacing after the last character
+        imul rax, FONT_SCALE
+
+    .ret:
+        ret
+
 ; TAKES: rax, function
 dispatcher: ; 1
     test rax, rax
@@ -262,6 +318,10 @@ dispatcher: ; 1
     je .six
     cmp rax, 7
     je .seven
+    cmp rax, 8
+    je .eight
+    cmp rax, 9
+    je .nine
 
     xor eax, eax
     ret
@@ -282,3 +342,7 @@ dispatcher: ; 1
         jmp nextline64
     .seven:
         jmp print64
+    .eight:
+        jmp strlen
+    .nine:
+        jmp text_width

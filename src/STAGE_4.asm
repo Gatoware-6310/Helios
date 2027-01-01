@@ -55,15 +55,21 @@ LONG_MODE:
 
             dec edx
             jnz .logo_loop
-        
-        lea rdi, message64
-        call print64
 
-        lea rdi, lastmessage
-        call print64
+        lea rdi, lastmessage ; Load that final message into rdi
+        push rdi ; Save that
+        call text_width ; Get the width
 
-        lea rdi, type
-        call print64
+        call thingy
+
+        mov eax, 150 ; Now subtract 150 rows from the cursor
+        movzx edi, word [framebuffer_pitch]
+        imul eax, edi
+        add [cursor], eax
+
+        pop rdi
+        call print64 ; And print it
+
 
         mov al, [kernel_metadata + 5]
         cmp al, 0 ; Atlas
@@ -83,12 +89,47 @@ LONG_MODE:
             lea rdi, other
             jmp .done
         .done:
-            call print64
+            push rdi
+
+
+        lea rdi, type
+        call text_width ; Get the width
+        mov rbx, rax ; Save that somewhere
+        pop rdi
+        push rdi
+        call text_width
+        add rax, rbx ; Now we have our entire width
+
+        call thingy
+
+        mov eax, 180 ; Now subtract 185 rows from the cursor
+        movzx edi, word [framebuffer_pitch]
+        imul eax, edi
+        add [cursor], eax
+
+        lea rdi, type
+        call print64
+        pop rdi
+        call print64
+
+        lea rdi, name
+        call text_width
+        mov rbx, rax
+
+        lea rdi, [kernel_metadata + 6] ; The kernel name
+        call text_width
+        add rax, rbx
+
+        call thingy
+
+        mov eax, 205 ; Now subtract 209 rows from the cursor
+        movzx edi, word [framebuffer_pitch]
+        imul eax, edi
+        add [cursor], eax
 
         lea rdi, name
         call print64
-
-        lea rdi, [kernel_metadata + 6] ; The name
+        lea rdi, [kernel_metadata + 6]
         call print64
 
         .loop:
@@ -96,14 +137,18 @@ LONG_MODE:
             cmp al, 0x5A
             jne .loop
 
-            
 
-            call putchar64
+        thingy:
+            movzx rcx, word [framebuffer_pitch] ; Calculate the offset
+            imul rcx, 375
+            add rcx, 2048
+            imul rax, 2
+            sub rcx, rax
+            mov dword [cursor], ecx ; And subtract it from the cursor
+            ret
 
-        jmp .loop ; Make sure we stay here forever for now
+        ; jmp .loop ; Make sure we stay here forever for now
 
-message64:
-    db "We've entered long mode!!!!!!", 10, 0
 lastmessage:
     db "Click enter to load the kernel...", 10, 10, 0
 type:
