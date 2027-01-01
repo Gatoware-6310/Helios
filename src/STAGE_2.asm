@@ -8,6 +8,9 @@ E820_max_entries equ E820_buffer_len / 24 ; TODO: implement
 CODE_SEGMENT equ gdt_code_descriptor - gdt_start
 DATA_SEGMENT equ gdt_data_descriptor - gdt_start
 CODE64_SEGMENT equ gdt_code64_descriptor - gdt_start ; We'll use this in stage 3 and 4
+CODE16_SEGMENT equ gdt_code16_descriptor - gdt_start
+
+kernel_sector_buffer equ 0x40000
 
 start:
     ; ax should still have the address to the print function
@@ -75,6 +78,83 @@ start:
             int 0x13 ; Disk services "syscall"
             pop ds
             jc disk_read_failure
+            
+            mov eax, dword [kernel_metadata]
+            mov edi, 0x100000
+
+            test eax, eax
+            jz .loaded
+
+            .loop_until_loaded:
+                push eax
+                push edi
+
+                lea si, sector
+                call [print]
+
+                mov eax, [kernel_dap + 8]
+                call number_to_ascii
+                call [print]
+
+                lea si, newline
+                call [print]
+
+                ; Determine how many sectors to read
+                pop edi
+                pop eax
+                push eax
+                push edi
+                cmp eax, 127
+                jbe .count_ready
+                mov eax, 127
+
+                .count_ready:
+                    mov [sectors_on_current_read], ax
+                    mov [kernel_dap + 2], ax
+
+                mov ah, 0x42
+                mov dl, [boot_drive]
+                lea si, kernel_dap
+                push ds
+                int 0x13
+                pop ds
+                jc disk_read_failure
+
+                movzx eax, word [sectors_on_current_read]
+                add dword [kernel_dap + 8], eax
+
+                call enableUnreal
+
+                pop edi
+
+                push es
+                mov ax, 0x4000
+                mov es, ax
+                xor si, si
+
+                mov cx, [sectors_on_current_read]
+                shl cx, 7 ; 128 dwords per sector
+
+                .copy:
+                    mov eax, [es:si]
+                    mov [fs:edi], eax
+
+                    add si, 4
+                    add edi, 4
+
+                    loop .copy
+
+                pop es
+
+                pop eax
+                movzx ecx, word [sectors_on_current_read]
+                sub eax, ecx
+                jnz .loop_until_loaded
+
+            .loaded:
+                lea si, loaded_kernel
+                call [print]
+
 
             lea si, protected_mode_message
             call [print] ; Warn the user
@@ -134,20 +214,51 @@ start:
                 jmp .loop
 
 disk_read_failure:
-        push ax
+    push ax
 
-        lea si, disk_read_error ; We load the specific error message here
-        call [print] ; Print!
+    lea si, disk_read_error ; We load the specific error message here
+    call [print] ; Print!
 
-        pop ax
-        mov al, ah ; BIOS status is in AH, get_error converts AL
-        lea di, error_code ; Put the buffer
-        call [get_error] ; Get the error code
+    pop ax
+    mov al, ah ; BIOS status is in AH, get_error converts AL
+    lea di, error_code ; Put the buffer
+    call [get_error] ; Get the error code
 
-        mov si, di ; Put the thingy in the buffer
-        call [print]
+    mov si, di ; Put the thingy in the buffer
+    call [print]
 
-        jmp halt
+    jmp halt
+
+; TAKES: eax (unsigned number)
+; RETURNS: si (address of ASCII string)
+number_to_ascii:
+    push eax
+    push ecx
+    push edx
+
+    lea si, number_buffer + 10
+    mov byte [si], 0
+    mov ecx, 10
+
+    .loop:
+        xor edx, edx
+        div ecx
+        add dl, '0'
+
+        dec si
+        mov [si], dl
+
+        test eax, eax
+        jnz .loop
+
+    pop edx
+    pop ecx
+    pop eax
+    ret
+
+number_buffer:
+    times 11 db 0
+
 halt:
     cli
     .hlt:
@@ -186,6 +297,38 @@ print_with_len: ; Requires: cx as the length, si as the address
     .done:
         ret
 
+bits 16
+
+enableUnreal:
+    pushf
+    cli
+    push eax
+
+    lgdt [gdt_pointer]
+
+    mov eax, cr0
+    or eax, 1
+    mov cr0, eax
+
+    jmp CODE16_SEGMENT:.protected
+
+    .protected:
+        mov ax, DATA_SEGMENT
+        mov fs, ax
+
+        mov eax, cr0
+        and eax, 0xFFFFFFFE
+        mov cr0, eax
+
+        jmp 0x0000:.real
+
+    .real:
+        pop eax
+        popf
+        ret
+
+sectors_on_current_read: dw 0
+
 test_message:
     db "Hello! test"
 
@@ -206,6 +349,8 @@ smap_failure:
 
 a20_failure:
     db "Failed to enable A20!", 13, 10, 0
+loaded_kernel:
+    db "Loaded kernel into memory!", 13, 10, 0
 
 a20_enabled:
     db "A20 was already enabled!", 13, 10, 0
@@ -225,19 +370,31 @@ protected_mode_message:
 disk_read_error:
     db "There was an error with disk reading! Error code: ", 0
 
+sector:
+    db "Sector: ", 0
+
 newline:
     db 13, 10, 0
 
+align 4
 kernel_metadata_dap:
     db 0x10 ; PACKET SIZE
     db 0x00 ; RESERVED
     dw 1
     dw kernel_metadata ; DESTINATION OFFSET
     dw 0x0000
-    dq 160 ; STARTING LBA, after stage 2 and the logo
+    dq 160 ; STARTING LBA, this should be 12 + 127 + 1 because of the logo stuff
+kernel_dap:
+    db 0x10
+    db 0x00
+    dw 1
+    dw 0x0000
+    dw 0x4000
+    dq 161
 
 kernel_metadata:
-    times 512 dw 0 ; First 4 bytes can be the size in sectors, the next byte can be the type of kernel (Atlas, my LFS whenever I make that, or other), then the rest can be the name of it until a null terminator (0 byte)
+    times 512 db 0 ; First 4 bytes can be the size in sectors, the next byte can be the type of kernel (Atlas, my LFS whenever I make that, or other), then the rest can be the name of it until a null terminator (0 byte)
+
 align 8
 gdt_start:
     dq 0x0000000000000000 ; Null descriptor
@@ -258,6 +415,14 @@ gdt_data_descriptor:
     db 10010010b ; Access byte (0x92, present, data descriptor and readable/writeable)
     db 11001111b ; Flags (4kib granularity, 32 bit protected mode, no long mode) and upper 4 bits of the limit
     db 0x00 ; Base bits 24 - 31
+
+gdt_code16_descriptor: ; Basically just a 16 bit version so we can use unreal mode
+    dw 0xFFFF
+    dw 0x0000
+    db 0x00
+    db 10011010b
+    db 00000000b
+    db 0x00
 
 gdt_code64_descriptor:
     ; Code descriptor (for 64 bit instructions)
