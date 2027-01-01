@@ -229,7 +229,7 @@ newline:
     db 13, 10, 0
 
 kernel_metadata_dap:
-    db 0x01 ; PACKET SIZE
+    db 0x10 ; PACKET SIZE
     db 0x00 ; RESERVED
     dw 1
     dw kernel_metadata ; DESTINATION OFFSET
