@@ -234,7 +234,7 @@ kernel_metadata_dap:
     dw 1
     dw kernel_metadata ; DESTINATION OFFSET
     dw 0x0000
-    dq 158 ; STARTING LBA, this should be 12 + 127 + 1 because of the logo stuff
+    dq 160 ; STARTING LBA, after stage 2 and the logo
 
 kernel_metadata:
     times 512 dw 0 ; First 4 bytes can be the size in sectors, the next byte can be the type of kernel (Atlas, my LFS whenever I make that, or other), then the rest can be the name of it until a null terminator (0 byte)
