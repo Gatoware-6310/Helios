@@ -38,7 +38,10 @@ $(BUILD)/placeholder_metadata.bin: $(SRC)/PLACEHOLDER_METADATA.asm | $(BUILD)
 		{ echo "Error: Kernel metadata exceeds 512 bytes"; rm -f $@; exit 1; }
 	truncate -s 512 $@
 
-$(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin
+$(BUILD)/kernel.bin: $(SRC)/KERNEL.asm | $(BUILD)
+	$(ASM) -f bin -I $(SRC)/ $< -o $@
+
+$(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin
 	cat $^ > $@
 
 run: all
@@ -58,7 +61,7 @@ $(BUILD)/stage2-a20-failure.bin: $(SRC)/STAGE_2.asm $(wildcard $(SRC)/*.asm) | $
 		{ echo "Error: Stage 2 exceeds $(STAGE2_SIZE) bytes"; rm -f $@; exit 1; }
 	truncate -s $(STAGE2_SIZE) $@
 
-$(BUILD)/helios-a20-failure.img: $(BUILD)/stage1.bin $(BUILD)/stage2-a20-failure.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin
+$(BUILD)/helios-a20-failure.img: $(BUILD)/stage1.bin $(BUILD)/stage2-a20-failure.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin
 	cat $^ > $@
 
 demo: $(BUILD)/helios.img $(BUILD)/helios-a20-failure.img
