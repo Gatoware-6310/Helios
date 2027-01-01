@@ -74,6 +74,7 @@ start:
             push ds
             int 0x13 ; Disk services "syscall"
             pop ds
+            jc disk_read_failure
 
             lea si, protected_mode_message
             call [print] ; Warn the user
@@ -132,19 +133,19 @@ start:
                 call [print]
                 jmp .loop
 
-.disk_read_error:
+disk_read_failure:
         push ax
 
         lea si, disk_read_error ; We load the specific error message here
-        call print ; Print!
+        call [print] ; Print!
 
         pop ax
         mov al, ah ; BIOS status is in AH, get_error converts AL
         lea di, error_code ; Put the buffer
-        call get_error ; Get the error code
+        call [get_error] ; Get the error code
 
         mov si, di ; Put the thingy in the buffer
-        call print
+        call [print]
 
         jmp halt
 halt:
@@ -152,6 +153,9 @@ halt:
     .hlt:
         hlt
         jmp .hlt
+
+error_code:
+    dd 0
 
 framebuffer:
     dd 0
