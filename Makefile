@@ -44,8 +44,26 @@ $(BUILD)/kernel.bin: $(SRC)/KERNEL.asm | $(BUILD)
 $(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin
 	cat $^ > $@
 
-run: all
-	$(QEMU) -drive format=raw,file=$(BUILD)/helios.img -display gtk
+# Dummy disks for testing bootloader detection
+$(BUILD)/dummy_bootable.img: | $(BUILD)
+	truncate -s 1M $@
+	printf '\353\376' | dd of=$@ bs=1 seek=0 conv=notrunc status=none
+	printf '\125\252' | dd of=$@ bs=1 seek=510 conv=notrunc status=none
+
+$(BUILD)/dummy_nonbootable.img: | $(BUILD)
+	truncate -s 1M $@
+
+$(BUILD)/dummy_bootable2.img: $(BUILD)/dummy_bootable.img
+	cp $< $@
+
+run: all $(BUILD)/dummy_bootable.img $(BUILD)/dummy_nonbootable.img $(BUILD)/dummy_bootable2.img
+	$(QEMU) \
+		-drive format=raw,file=$(BUILD)/helios.img,index=0 \
+		-drive format=raw,file=$(BUILD)/dummy_bootable.img,index=1 \
+		-drive format=raw,file=$(BUILD)/dummy_nonbootable.img,index=2 \
+		-drive format=raw,file=$(BUILD)/dummy_bootable2.img,index=3 \
+		-boot order=c \
+		-display gtk
 
 clean:
 	rm -rf $(BUILD)

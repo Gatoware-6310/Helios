@@ -3,7 +3,7 @@ org 0x7E00
 
 E820_buffer equ 0xE000
 E820_buffer_len equ 0x1000
-E820_max_entries equ E820_buffer_len / 24 ; TODO: implement
+E820_max_entries equ E820_buffer_len / 24
 
 CODE_SEGMENT equ gdt_code_descriptor - gdt_start
 DATA_SEGMENT equ gdt_data_descriptor - gdt_start
@@ -23,6 +23,159 @@ start:
 
     xor ax, ax ; Prepare the extra segment register
     mov es, ax
+
+    ; CHECK FOR OTHER BOOTLOADERS BEFORE DOING ANY MORE WORK
+    mov dl, 0x80
+    .loop:
+        cmp dl, [boot_drive]
+        je .next_disk
+
+        mov ah, 0x42
+        lea si, bootloader_dap
+        mov word [bootloader_dap + 2], 1 ; Reset this, apparently some buggy bios implementations change the sector count
+        push dx ; Save this
+        int 0x13
+        pop dx
+
+        jc .next_disk
+
+        ; Read was successful!
+        cmp word [bootloader_check_buffer + 510], 0xAA55 ; Check if it's bootable
+        je .bootloader_found
+        jmp .next_disk
+
+        .bootloader_found:
+            mov bx, [bootable_disk_count] ; Packed array
+            mov [array_of_bootable_disks + bx], dl
+            inc word [bootable_disk_count]
+
+        .next_disk:
+            inc dl ; This will overflow if it's already 0xFF
+            jnz .loop
+        
+    cmp word [bootable_disk_count], 0
+    je .skip ; I think this works
+
+    movzx eax, word [bootable_disk_count] ; Tell the user how many were found
+    call number_to_ascii
+    call [print]
+    lea si, blank_were_found
+    call [print]
+
+    lea si, continue_helios
+    call [print]
+
+    mov bx, [bootable_disk_count]
+
+    .other_loop:
+        dec bx
+        push bx
+
+        ; Print the option number
+        movzx eax, word [bootable_disk_count]
+        sub ax, bx
+        call number_to_ascii
+        call [print]
+
+        lea si, option_separator
+        call [print]
+
+        pop bx
+        push bx
+
+        ; Print the BIOS disk number
+        movzx eax, byte [array_of_bootable_disks + bx]
+        call number_to_ascii
+        call [print]
+
+        lea si, newline
+        call [print]
+
+        pop bx
+        test bx, bx
+        jnz .other_loop
+
+    .select:
+        lea si, wouldyouliketo
+        call [print]
+
+        mov word [selected_option], 0
+
+        .read_key:
+            xor ah, ah
+            int 0x16
+
+            cmp al, 13 ; Enter
+            je .validate
+
+            cmp al, '0'
+            jb .read_key
+            cmp al, '9'
+            ja .read_key
+
+            ; Convert ASCII to a number
+            movzx bx, al
+            sub bx, '0'
+
+            mov ax, [selected_option]
+            imul ax, 10
+            jo .select
+            add ax, bx
+            jc .select
+
+            cmp ax, [bootable_disk_count]
+            ja .read_key
+
+            mov [selected_option], ax
+
+            ; Echo the character
+            mov ax, bx
+            add al, '0'
+            mov ah, 0x0E
+            xor bh, bh
+            int 0x10
+
+            jmp .read_key
+
+        .validate:
+            lea si, newline
+            call [print]
+
+            mov bx, [selected_option]
+            test bx, bx
+            jz .skip
+
+            ; Convert the option number to the array index
+            mov ax, [bootable_disk_count]
+            sub ax, bx
+            mov bx, ax
+
+            mov dl, [array_of_bootable_disks + bx]
+
+            ; DL contains the selected BIOS disk number
+            mov ah, 0x42
+            lea si, chainload_dap
+
+            push dx
+            int 0x13
+            pop dx
+
+            jc disk_read_failure
+
+            ; Restore the initial real mode environment
+            cli
+            xor ax, ax
+            mov ds, ax
+            mov es, ax
+            mov ss, ax
+            mov sp, 0x7C00
+            cld
+            sti
+
+            ; Jump to the bootable disk!!!
+            jmp 0x0000:0x7C00
+
+    .skip:
 
     mov di, E820_buffer
 
@@ -337,9 +490,10 @@ curr_char:
 
 boot_drive:
     db 0
-
+blank_were_found:
+    db " more bootable disk(s) found:", 13, 10, 0
 message:
-    db "Helios | Stage 2", 13, 10, 13, 10, 0
+    db "Helios | Stage 2", 13, 10, 13, 10, "Checking for other bootloaders...", 13, 10, 13, 10, 0
 
 e820_failure:
     db "E820 failed or is unsupported!", 13, 10, 0
@@ -370,6 +524,18 @@ protected_mode_message:
 disk_read_error:
     db "There was an error with disk reading! Error code: ", 0
 
+selected_option:
+    dw 0
+
+option_separator:
+    db ": ", 0
+
+continue_helios:
+    db "0: Continue booting Helios", 13, 10, 0
+
+wouldyouliketo:
+    db 13, 10, "Select a boot option: ", 0
+
 sector:
     db "Sector: ", 0
 
@@ -392,9 +558,30 @@ kernel_dap:
     dw 0x4000
     dq 161
 
+bootloader_dap:
+    db 0x10     ; Size of the DAP (16 bytes)
+    db 0        ; Reserved
+    dw 1        ; Number of sectors to read
+    dw bootloader_check_buffer   ; Destination offset
+    dw 0x0000   ; Destination segment
+    dq 0        ; Starting LBA
+
+chainload_dap:
+    db 0x10
+    db 0
+    dw 1
+    dw 0x7C00
+    dw 0x0000
+    dq 0
+
 kernel_metadata:
     times 512 db 0 ; First 4 bytes can be the size in sectors, the next byte can be the type of kernel (Atlas, my LFS whenever I make that, or other), then the rest can be the name of it until a null terminator (0 byte)
-
+bootloader_check_buffer:
+    times 512 db 0
+bootable_disk_count:
+    dw 0
+array_of_bootable_disks:
+    times 128 db 0
 align 8
 gdt_start:
     dq 0x0000000000000000 ; Null descriptor
