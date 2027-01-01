@@ -132,6 +132,27 @@ start:
                 call [print]
                 jmp .loop
 
+.disk_read_error:
+        push ax
+
+        lea si, disk_read_error ; We load the specific error message here
+        call print ; Print!
+
+        pop ax
+        mov al, ah ; BIOS status is in AH, get_error converts AL
+        lea di, error_code ; Put the buffer
+        call get_error ; Get the error code
+
+        mov si, di ; Put the thingy in the buffer
+        call print
+
+        jmp halt
+halt:
+    cli
+    .hlt:
+        hlt
+        jmp .hlt
+
 framebuffer:
     dd 0
 
@@ -197,6 +218,9 @@ print_message:
 protected_mode_message:
     db 13, 10, "NOW ENTERING 32 BIT PROTECTED MODE...", 13, 10, 13, 10, 0
 
+disk_read_error:
+    db "There was an error with disk reading! Error code: ", 0
+
 newline:
     db 13, 10, 0
 
@@ -210,7 +234,6 @@ kernel_metadata_dap:
 
 kernel_metadata:
     times 512 dw 0 ; First 4 bytes can be the size in sectors, the next byte can be the type of kernel (Atlas, my LFS whenever I make that, or other), then the rest can be the name of it until a null terminator (0 byte)
-
 align 8
 gdt_start:
     dq 0x0000000000000000 ; Null descriptor
