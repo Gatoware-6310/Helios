@@ -9,7 +9,7 @@ putpixel64: ; 0
     mov dword [rax + rdi * 4], edx
     ret
 
-; TAKES: edi, function 
+; TAKES: edi, function
 getfunctionaddresses: ; 1
     test edi, edi
     jz .zero
@@ -33,6 +33,10 @@ getfunctionaddresses: ; 1
     je .nine
     cmp edi, 10
     je .ten
+    cmp edi, 11
+    je .eleven
+    cmp edi, 12
+    je .twelve
 
     xor eax, eax ; Good practice, don't catfish the caller
     ret
@@ -69,6 +73,12 @@ getfunctionaddresses: ; 1
         ret
     .ten:
         lea rax, strlen
+        ret
+    .eleven:
+        lea rax, get_framebuffer_address
+        ret
+    .twelve:
+        lea rax, clear_screen
         ret
 
 
@@ -184,6 +194,7 @@ reset_cursor64: ; 3
     mov dword [cursor], 0
     ret
 
+
 get_ps2_scancode64: ; 4
     in al, 0x64
     test al, 1
@@ -193,6 +204,7 @@ get_ps2_scancode64: ; 4
     test al, 0x80
     jnz get_ps2_scancode64
     ret
+
 
 ; TAKES: dil (scancode)
 get_ascii_from_scancode64: ; 5
@@ -218,6 +230,7 @@ get_ascii_from_scancode64: ; 5
         xor al, al
         ret
 
+
 nextline64: ; 6
     mov eax, [cursor]
     movzx ecx, word [framebuffer_pitch]
@@ -233,6 +246,7 @@ nextline64: ; 6
     cmp eax, ecx
     jae reset_cursor64
     ret
+
 
 ; TAKES: rdi (must be null terminated)
 print64: ; 7
@@ -254,16 +268,67 @@ print64: ; 7
         pop rbx
         ret
 
-strlen: ; 8
-    xor rax, rax
-    .loop:
-        cmp byte [rdi], `\0`
-        je .done
-        inc rdi
-        inc rax
-        jmp .loop
-    .done:
+
+; TAKES: rax, function
+dispatcher: ; 8
+    test rax, rax
+    jz .zero
+    cmp rax, 1
+    je .one
+    cmp rax, 2
+    je .two
+    cmp rax, 3
+    je .three
+    cmp rax, 4
+    je .four
+    cmp rax, 5
+    je .five
+    cmp rax, 6
+    je .six
+    cmp rax, 7
+    je .seven
+    cmp rax, 8
+    je .eight
+    cmp rax, 9
+    je .nine
+    cmp rax, 10
+    je .ten
+    cmp rax, 11
+    je .eleven
+    cmp rax, 12
+    je .twelve
+
+    xor eax, eax
+    ret
+
+    .zero:
+        jmp putpixel64
+    .one:
+        jmp getfunctionaddresses
+    .two:
+        jmp putchar64
+    .three:
+        jmp reset_cursor64
+    .four:
+        jmp get_ps2_scancode64
+    .five:
+        jmp get_ascii_from_scancode64
+    .six:
+        jmp nextline64
+    .seven:
+        jmp print64
+    .eight:
+        lea rax, dispatcher
         ret
+    .nine:
+        jmp text_width
+    .ten:
+        jmp strlen
+    .eleven:
+        jmp get_framebuffer_address
+    .twelve:
+        jmp clear_screen
+
 
 ; TAKES: rdi (must be null terminated)
 ; RETURNS: rax (width in pixels)
@@ -300,49 +365,34 @@ text_width: ; 9
     .ret:
         ret
 
-; TAKES: rax, function
-dispatcher: ; 1
-    test rax, rax
-    jz .zero
-    cmp rax, 1
-    je .one
-    cmp rax, 2
-    je .two
-    cmp rax, 3
-    je .three
-    cmp rax, 4
-    je .four
-    cmp rax, 5
-    je .five
-    cmp rax, 6
-    je .six
-    cmp rax, 7
-    je .seven
-    cmp rax, 8
-    je .eight
-    cmp rax, 9
-    je .nine
 
-    xor eax, eax
+strlen: ; 10
+    xor rax, rax
+
+    .loop:
+        cmp byte [rdi], `\0`
+        je .done
+        inc rdi
+        inc rax
+        jmp .loop
+
+    .done:
+        ret
+
+
+; RETURNS: rax (framebuffer address)
+get_framebuffer_address: ; 11
+    mov eax, [framebuffer]
     ret
 
-    .zero:
-        jmp putpixel64
-    .one:
-        jmp getfunctionaddresses
-    .two:
-        jmp putchar64
-    .three:
-        jmp reset_cursor64
-    .four:
-        jmp get_ps2_scancode64
-    .five:
-        jmp get_ascii_from_scancode64
-    .six:
-        jmp nextline64
-    .seven:
-        jmp print64
-    .eight:
-        jmp strlen
-    .nine:
-        jmp text_width
+
+; TAKES: edi (color)
+clear_screen: ; 12
+    mov eax, edi
+    mov edi, [framebuffer]
+    movzx ecx, word [framebuffer_pitch]
+    imul ecx, 768
+    shr ecx, 2
+    cld
+    rep stosd
+    jmp reset_cursor64

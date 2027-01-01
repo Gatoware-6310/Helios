@@ -134,19 +134,16 @@ LONG_MODE:
 
         .loop:
             call get_ps2_scancode64
-            cmp al, 0x5A
+            cmp al, 0x1C
             jne .loop
+            jmp handoff
 
 
-        thingy:
-            movzx rcx, word [framebuffer_pitch] ; Calculate the offset
-            imul rcx, 375
-            add rcx, 2048
-            imul rax, 2
-            sub rcx, rax
-            mov dword [cursor], ecx ; And subtract it from the cursor
-            ret
-
+        handoff:
+            lea rax, dispatcher
+            push rax ; Give it a little gift in the stack
+            mov rax, 0x100000 ; Hand off to the kernel :)
+            jmp rax
         ; jmp .loop ; Make sure we stay here forever for now
 
 lastmessage:
@@ -161,4 +158,13 @@ lfs:
     db "My LFS (no name yet)", 10, 0
 other:
     db "Other", 10, 0
+thingy:
+    movzx rcx, word [framebuffer_pitch] ; Calculate the offset
+    imul rcx, 375
+    add rcx, 2048
+    imul rax, 2
+    sub rcx, rax
+    mov dword [cursor], ecx ; And subtract it from the cursor
+    ret
+
 %include "UTILS64.asm"
