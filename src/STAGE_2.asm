@@ -67,6 +67,13 @@ start:
             lea si, a20_enabled
             call [print] ; And fall through
         .enabled:
+            ; Load the kernel metadata
+            mov ah, 0x42 ; Extended disk reads
+            mov dl, [boot_drive]
+            lea si, kernel_metadata_dap
+            push ds
+            int 0x13 ; Disk services "syscall"
+            pop ds
 
             lea si, protected_mode_message
             call [print] ; Warn the user
@@ -192,6 +199,17 @@ protected_mode_message:
 
 newline:
     db 13, 10, 0
+
+kernel_metadata_dap:
+    db 0x10 ; PACKET SIZE
+    db 0x00 ; RESERVED
+    dw 0x0010
+    dw 0x0000 ; DESTINATION OFFSET
+    dw kernel_metadata
+    dq 12 + 127 + 1 ; STARTING LBA, this should be 12 + 127 + 1 because of the logo stuff
+
+kernel_metadata:
+    times 512 dw 0 ; First 4 bytes can be the size in sectors, the next byte can be the type of kernel (Atlas, my LFS whenever I make that, or other), then the rest can be the name of it until a null terminator (0 byte)
 
 align 8
 gdt_start:

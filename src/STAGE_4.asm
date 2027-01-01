@@ -34,7 +34,6 @@ LONG_MODE:
         .logo_loop:
             mov ecx, 270
             .row_loop:
-
                 xor rax, rax
                 mov al, [rbx] ; Read the palette index
 
@@ -57,27 +56,64 @@ LONG_MODE:
             dec edx
             jnz .logo_loop
         
-            lea rdi, message64
-            call print64
-
+        lea rdi, message64
+        call print64
 
         lea rdi, lastmessage
         call print64
 
+        lea rdi, type
+        call print64
+
+        mov al, [kernel_metadata + 5]
+        cmp al, 0 ; Atlas
+        je .atlas
+        cmp al, 1 ; My LFS
+        je .lfs
+        cmp al, 2 ; Other
+        je .other
+
+        .atlas:
+            lea rdi, atlas
+            jmp .done
+        .lfs:
+            lea rdi, lfs
+            jmp .done
+        .other:
+            lea rdi, other
+            jmp .done
+        .done:
+            call print64
+
+        lea rdi, name
+        call print64
+
+        lea rdi, [kernel_metadata + 6] ; The name
+        call print64
+
         .loop:
             call get_ps2_scancode64
-            mov dil, al
-            
-            call get_ascii_from_scancode64
-            mov dil, al
+            cmp al, 0x5A
+            jne .loop
 
-            mov rax, 2
-            call dispatcher ; Testing this out
+            
+
+            call putchar64
 
         jmp .loop ; Make sure we stay here forever for now
 
 message64:
     db "We've entered long mode!!!!!!", 10, 0
 lastmessage:
-    db "We've gotta do a lot of stuff until kernel loading, so chill here for a bit and use your keyboard! :) Enjoy the new font!", 10, 10, 0
+    db "Click enter to load the kernel...", 10, 10, 0
+type:
+    db "Type: ", 0
+name:
+    db "Name: ", 0
+atlas:
+    db "Atlas", 10, 0
+lfs:
+    db "My LFS (no name yet)", 10, 0
+other:
+    db "Other", 10, 0
 %include "UTILS64.asm"
