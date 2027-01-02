@@ -33,8 +33,8 @@ $(BUILD)/helios_boot.bin: $(SRC)/assets/helios_boot.bin | $(BUILD)
 	truncate -s $(LOGO_SIZE) $@
 
 $(BUILD)/placeholder_metadata.bin: $(SRC)/PLACEHOLDER_METADATA.asm $(BUILD)/kernel.bin $(BUILD)/initramfs.bin | $(BUILD)
-	$(ASM) -f bin -I $(SRC)/ -DKERNEL_SECTORS=$$(($$(stat -c%s $(BUILD)/kernel.bin) / 512)) -DINITRAMFS_SECTORS=$(($(stat -c%s $(BUILD)/initramfs.bin) / 512)) $< -o $@
-	@test $(stat -c%s $@) -le 512 || \
+	$(ASM) -f bin -I $(SRC)/ -DKERNEL_SECTORS=$$(($$(stat -c%s $(BUILD)/kernel.bin) / 512)) -DINITRAMFS_SECTORS=$$(($$(stat -c%s $(BUILD)/initramfs.bin) / 512)) $< -o $@
+	@test $$(stat -c%s $@) -le 512 || \
 		{ echo "Error: Kernel metadata exceeds 512 bytes"; rm -f $@; exit 1; }
 	truncate -s 512 $@
 
