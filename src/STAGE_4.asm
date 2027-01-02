@@ -155,7 +155,7 @@ name:
 atlas:
     db "Atlas", 10, 0
 lfs:
-    db "My LFS (no name yet)", 10, 0
+    db "Linux", 10, 0
 other:
     db "Other", 10, 0
 thingy:

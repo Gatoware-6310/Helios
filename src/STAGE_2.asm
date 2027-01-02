@@ -1,9 +1,11 @@
 bits 16
 org 0x7E00
 
-E820_buffer equ 0xE000
-E820_buffer_len equ 0x1000
-E820_max_entries equ E820_buffer_len / 24
+BOOT_PARAMS equ 0x90000 ; Linux stuff
+BOOT_PARAMS_SIZE equ 0x1000
+
+E820_BUFFER equ BOOT_PARAMS + 0x2D0
+E820_COUNT equ BOOT_PARAMS + 0x1E8
 
 CODE_SEGMENT equ gdt_code_descriptor - gdt_start
 DATA_SEGMENT equ gdt_data_descriptor - gdt_start
@@ -174,18 +176,24 @@ start:
 
             ; Jump to the bootable disk!!!
             jmp 0x0000:0x7C00
-
     .skip:
 
-    mov di, E820_buffer
+    mov ax, 0x9000
+    mov es, ax ; The segment boot params would be in
+    mov di, 0x2D0
+    mov bx, 0x0FFF
+    .zero_boot_params:
+        mov byte [es:bx], 0
+        dec bx
+        cmp bx, 0xFFFF
+        jne .zero_boot_params
 
     xor ebx, ebx ; Continuation token
     get_map:
         mov eax, 0xE820 ; Select the memory map function (we're using 32 bit registers)
-        mov ecx, 24 ; Maximum length of a memory map entry
+        mov ecx, 20 ; Maximum length of a memory map entry
         mov edx, 0x534D4150 ; SMAP signature, we have to verify this is the same after calling
         
-        mov dword [es:di + 20], 1 ; Always add the "valid" bit at the very end for compatibility
         int 0x15 ; The interrupt will overwrite that compatibility thing if it can
         
         jc .failure_error ; Jump if the carry flag is set (meaning E820 failed)
@@ -193,11 +201,14 @@ start:
         cmp eax, 0x534D4150 ; Make sure the smap flag is correct
         jne .smap_error
 
-        add di, 24 ; Increment di to prepare for the next call
+        add di, 20 ; Increment di to prepare for the next call
+        inc byte [es:0x1E8] ; Increment the E820 entry count
 
         test ebx, ebx ; Loop if the continuation token is zero
         jnz get_map
 
+        xor ax, ax
+        mov es, ax ; Restore ES
 
         call checkA20 ; Check the actual A20 line, not all BIOSes support querying it with int 0x15
         test ax, ax
