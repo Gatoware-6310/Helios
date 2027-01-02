@@ -44,7 +44,7 @@ $(BUILD)/kernel.bin: $(SRC)/linux_binaries/bzImage | $(BUILD)
 
 $(BUILD)/initramfs.bin: $(SRC)/linux_binaries/initramfs.cpio | $(BUILD)
 	cp $< $@
-	truncate -s $((($(stat -c%s $@) + 511) / 512 * 512)) $@
+	truncate -s $$((($$(stat -c%s $@) + 511) / 512 * 512)) $@
 
 $(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin $(BUILD)/initramfs.bin
 	cat $^ > $@
