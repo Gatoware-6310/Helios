@@ -28,6 +28,14 @@ protected_mode:
     lea si, in_protected_mode_message
     call print32
 
+    mov edi, 0x50000 ; This should help linux out
+    xor eax, eax
+    mov ecx, 26 ; 104 bytes / 4
+    cld
+    rep stosd
+
+    mov word [0x50000 + 102], 104 ; Disable the I/O permission bitmap
+
 
     call checkCPUID ; Check if we even support CPUID
     test ax, ax

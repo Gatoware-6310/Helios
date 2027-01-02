@@ -142,7 +142,8 @@ LONG_MODE:
         handoff:
             lea rax, dispatcher
             push rax ; Give it a little gift in the stack
-            mov rax, 0x100000 ; Hand off to the kernel :)
+            mov rsi, 0x90000 ; Linux boot params
+            mov rax, 0x100200 ; Hand off to the kernel :)
             jmp rax
         ; jmp .loop ; Make sure we stay here forever for now
 

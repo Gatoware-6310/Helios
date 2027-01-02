@@ -178,8 +178,39 @@ start:
             jmp 0x0000:0x7C00
     .skip:
 
+    ; LINUX BOOT PARAMS STUFF
     mov ax, 0x9000
     mov es, ax ; The segment boot params would be in
+    mov byte [es:0x210], 0xFF ; Unregistered bootloader
+    mov dword [es:0x228], linux_cmdline_param ; Give it this
+
+    mov byte [es:0x0F], 0x23 ; VIDEO_TYPE_VLFB
+
+    mov word [es:0x12], 1024
+    mov word [es:0x14], 768
+    mov word [es:0x16], 32
+
+    mov eax, [framebuffer]
+    mov dword [es:0x18], eax
+
+    mov dword [es:0x1C], 48 ; 3 MiB / 64 KiB
+
+    mov ax, [framebuffer_pitch]
+    mov word [es:0x24], ax
+
+    mov byte [es:0x26], 8
+    mov byte [es:0x27], 16
+
+    mov byte [es:0x28], 8
+    mov byte [es:0x29], 8
+
+    mov byte [es:0x2A], 8
+    mov byte [es:0x2B], 0
+
+    mov byte [es:0x2C], 8
+    mov byte [es:0x2D], 24
+
+
     mov di, 0x2D0
     mov bx, 0x0FFF
     .zero_boot_params:
@@ -605,6 +636,9 @@ protected_mode_message:
 disk_read_error:
     db "There was an error with disk reading! Error code: ", 0
 
+linux_cmdline_param:
+    db "console=ttyS0,115200 earlyprintk=serial,ttyS0,115200", 0
+
 selected_option:
     dw 0
 
@@ -691,7 +725,15 @@ gdt_code16_descriptor: ; Basically just a 16 bit version so we can use unreal mo
     db 10011010b
     db 00000000b
     db 0x00
-
+gdt_tss_descriptor:
+    dw 103          ; TSS limit
+    dw 0x0000       ; Base bits 0-15
+    db 0x05         ; Base bits 16-23
+    db 10001001b    ; Present, available 64-bit TSS
+    db 0x00         ; Flags and upper limit
+    db 0x00         ; Base bits 24-31
+    dd 0x00000000   ; Base bits 32-63
+    dd 0x00000000   ; Reserved
 gdt_code64_descriptor:
     ; Code descriptor (for 64 bit instructions)
     dw 0x0000 ; Limit bits 0-15 (IGNORED)
