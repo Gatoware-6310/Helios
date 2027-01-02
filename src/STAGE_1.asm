@@ -157,7 +157,7 @@ align 4
 disk_address_packet:
     db 0x10 ; PACKET SIZE
     db 0x00 ; RESERVED
-    dw 16 ; READ 16 SECTORS
+    dw 18 ; READ 18 SECTORS
     dw 0x7E00 ; DESTINATION OFFSET
     dw 0x0000 ; DESTINATION SEGMENT (0x7E00 is still in the first 64kib of ram so this is fine)
     dq 0x0000000000000001 ; STARTING LBA (we're starting at the first one)
@@ -169,7 +169,7 @@ logo_firstpart_disk_address_packet:
     dw 0x007F ; 127 sectors
     dw 0x0000 ; DESTINATION OFFSET
     dw LOGO_BUFFER / 16 ; cuz the actual address is outside of like yk
-    dq 17 ; STARTING LBA
+    dq 19 ; STARTING LBA
 
 logo_secondpart_disk_address_packet:
     db 0x10 ; PACKET SIZE
@@ -177,7 +177,7 @@ logo_secondpart_disk_address_packet:
     dw 0x0010
     dw 0x0000 ; DESTINATION OFFSET
     dw (LOGO_BUFFER + 127 * 512) / 16 ; cuz the actual address is outside of like yk
-    dq 17 + 127 ; STARTING LBA, after the first 127 logo sectors
+    dq 19 + 127 ; STARTING LBA, after the first 127 logo sectors
 
 times 510 - ($ - $$) db 0 ; Pad the binary until it reaches 510 bytes
 db 0x55 ; Then add these two bytes to make it bootable

@@ -4,7 +4,7 @@ QEMU = qemu-system-x86_64
 SRC = src
 BUILD = build
 
-STAGE2_SECTORS = 16
+STAGE2_SECTORS = 18
 STAGE2_SIZE = $(shell expr $(STAGE2_SECTORS) \* 512)
 
 LOGO_SECTORS = 143

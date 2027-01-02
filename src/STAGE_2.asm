@@ -664,14 +664,14 @@ kernel_metadata_dap:
     dw 1
     dw kernel_metadata ; DESTINATION OFFSET
     dw 0x0000
-    dq 160 ; STARTING LBA, this should be 12 + 127 + 1 because of the logo stuff
+    dq 162 ; STARTING LBA (1 + 18 + 143)
 kernel_dap:
     db 0x10
     db 0x00
     dw 1
     dw 0x0000
     dw 0x4000
-    dq 161
+    dq 163
 
 bootloader_dap:
     db 0x10     ; Size of the DAP (16 bytes)
