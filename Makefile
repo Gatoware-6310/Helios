@@ -33,14 +33,14 @@ $(BUILD)/helios_boot.bin: $(SRC)/assets/helios_boot.bin | $(BUILD)
 	truncate -s $(LOGO_SIZE) $@
 
 $(BUILD)/placeholder_metadata.bin: $(SRC)/PLACEHOLDER_METADATA.asm $(BUILD)/kernel.bin | $(BUILD)
-	$(ASM) -f bin -I $(SRC)/ -DKERNEL_SECTORS=$(($(stat -c%s $(BUILD)/kernel.bin) / 512)) $< -o $@
+	$(ASM) -f bin -I $(SRC)/ -DKERNEL_SECTORS=$$(($$(stat -c%s $(BUILD)/kernel.bin) / 512)) $< -o $@
 	@test $$(stat -c%s $@) -le 512 || \
 		{ echo "Error: Kernel metadata exceeds 512 bytes"; rm -f $@; exit 1; }
 	truncate -s 512 $@
 
 $(BUILD)/kernel.bin: $(SRC)/linux_binaries/bzImage | $(BUILD)
 	cp $< $@
-	truncate -s $((($(stat -c%s $@) + 511) / 512 * 512)) $@
+	truncate -s $$((($$(stat -c%s $@) + 511) / 512 * 512)) $@
 
 $(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin
 	cat $^ > $@
