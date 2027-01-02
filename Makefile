@@ -38,7 +38,7 @@ $(BUILD)/placeholder_metadata.bin: $(SRC)/PLACEHOLDER_METADATA.asm $(BUILD)/kern
 		{ echo "Error: Kernel metadata exceeds 512 bytes"; rm -f $@; exit 1; }
 	truncate -s 512 $@
 
-$(BUILD)/kernel.bin: $(SRC)/bzImage | $(BUILD)
+$(BUILD)/kernel.bin: $(SRC)/linux_binaries/bzImage | $(BUILD)
 	cp $< $@
 	truncate -s $((($(stat -c%s $@) + 511) / 512 * 512)) $@
 
