@@ -243,8 +243,75 @@ start:
             pop ds
             jc disk_read_failure
             
-            mov eax, dword [kernel_metadata]
-            mov edi, 0x100000
+            cmp byte [kernel_metadata + 4], 1 ; Linux
+            jne .kernel_ready
+
+            ; Read the first two sectors of the original bzImage
+            cmp dword [kernel_metadata], 2
+            jb .invalid_linux
+            mov word [kernel_dap + 2], 2
+            mov ah, 0x42
+            mov dl, [boot_drive]
+            lea si, kernel_dap
+            push ds
+            int 0x13
+            pop ds
+            jc disk_read_failure
+
+            push ds
+            mov ax, 0x4000
+            mov ds, ax
+            cmp word [0x1FE], 0xAA55
+            jne .invalid_linux_header
+            cmp dword [0x202], 0x53726448 ; HdrS
+            jne .invalid_linux_header
+            cmp word [0x206], 0x020A
+            jb .invalid_linux_header
+            test byte [0x211], 1 ; Loaded high
+            jz .invalid_linux_header
+
+            ; Copy the setup header, leaving the E820 map intact
+            mov ax, 0x9000
+            mov es, ax
+            mov si, 0x1F1
+            mov di, si
+            movzx cx, byte [0x201]
+            add cx, 0x202 - 0x1F1
+            cld
+            rep movsb
+
+            movzx eax, byte [0x1F1] ; Number of setup sectors
+            test eax, eax
+            jnz .setup_count_ready
+            mov eax, 4
+            .setup_count_ready:
+                inc eax ; Include the boot sector
+                pop ds
+                xor dx, dx
+                mov es, dx
+
+                cmp eax, [kernel_metadata]
+                jae .invalid_linux
+                add dword [kernel_dap + 8], eax
+                adc dword [kernel_dap + 12], 0
+                mov edx, [kernel_metadata]
+                sub edx, eax
+                jmp .linux_ready
+
+            .invalid_linux_header:
+                pop ds
+                xor ax, ax
+                mov es, ax
+            .invalid_linux:
+                lea si, invalid_linux_message
+                call [print]
+                jmp halt
+
+            .kernel_ready:
+                mov edx, [kernel_metadata]
+            .linux_ready:
+                mov eax, edx
+                mov edi, 0x100000
 
             test eax, eax
             jz .loaded
@@ -286,6 +353,7 @@ start:
 
                 movzx eax, word [sectors_on_current_read]
                 add dword [kernel_dap + 8], eax
+                adc dword [kernel_dap + 12], 0
 
                 call enableUnreal
 
@@ -514,6 +582,8 @@ smap_failure:
 
 a20_failure:
     db "Failed to enable A20!", 13, 10, 0
+invalid_linux_message:
+    db "Invalid or unsupported Linux bzImage!", 13, 10, 0
 loaded_kernel:
     db "Loaded kernel into memory!", 13, 10, 0
 
