@@ -14,6 +14,8 @@ CODE16_SEGMENT equ gdt_code16_descriptor - gdt_start
 
 kernel_sector_buffer equ 0x40000
 
+INITRAMFS_ADDRESS equ 0x02000000 ; 32 MiB
+
 start:
     ; ax should still have the address to the print function
     mov [get_error], ax ; Save the address to get_error
@@ -177,41 +179,10 @@ start:
             ; Jump to the bootable disk!!!
             jmp 0x0000:0x7C00
     .skip:
-
-    ; LINUX BOOT PARAMS STUFF
     mov ax, 0x9000
     mov es, ax ; The segment boot params would be in
-    mov byte [es:0x210], 0xFF ; Unregistered bootloader
-    mov dword [es:0x228], linux_cmdline_param ; Give it this
-
-    mov byte [es:0x0F], 0x23 ; VIDEO_TYPE_VLFB
-
-    mov word [es:0x12], 1024
-    mov word [es:0x14], 768
-    mov word [es:0x16], 32
-
-    mov eax, [framebuffer]
-    mov dword [es:0x18], eax
-
-    mov dword [es:0x1C], 48 ; 3 MiB / 64 KiB
-
-    mov ax, [framebuffer_pitch]
-    mov word [es:0x24], ax
-
-    mov byte [es:0x26], 8
-    mov byte [es:0x27], 16
-
-    mov byte [es:0x28], 8
-    mov byte [es:0x29], 8
-
-    mov byte [es:0x2A], 8
-    mov byte [es:0x2B], 0
-
-    mov byte [es:0x2C], 8
-    mov byte [es:0x2D], 24
-
-
     mov di, 0x2D0
+
     mov bx, 0x0FFF
     .zero_boot_params:
         mov byte [es:bx], 0
@@ -424,6 +395,7 @@ start:
 
             ; GET THE FRAMEBUFFER!
             call initFramebuffer
+            call init_linux_boot_params
             cli ; Disable interrupts to prepare to enter 32 bit protected mode, we'll use the IDT instead of the IVT now that we're going into protected mode
             lgdt [gdt_pointer] ; Load the GDT
 
@@ -491,6 +463,44 @@ disk_read_failure:
     call [print]
 
     jmp halt
+
+init_linux_boot_params:
+    ; LINUX BOOT PARAMS STUFF
+    push es
+    mov ax, 0x9000
+    mov es, ax ; The segment boot params would be in
+
+    mov byte [es:0x210], 0xFF ; Unregistered bootloader
+    mov dword [es:0x228], linux_cmdline_param ; Give it this
+
+    mov byte [es:0x0F], 0x23 ; VIDEO_TYPE_VLFB
+
+    mov word [es:0x12], 1024
+    mov word [es:0x14], 768
+    mov word [es:0x16], 32
+
+    mov eax, [framebuffer]
+    mov dword [es:0x18], eax
+
+    mov dword [es:0x1C], 48 ; 3 MiB / 64 KiB
+
+    mov ax, [framebuffer_pitch]
+    mov word [es:0x24], ax
+
+    mov byte [es:0x26], 8
+    mov byte [es:0x27], 16
+
+    mov byte [es:0x28], 8
+    mov byte [es:0x29], 8
+
+    mov byte [es:0x2A], 8
+    mov byte [es:0x2B], 0
+
+    mov byte [es:0x2C], 8
+    mov byte [es:0x2D], 24
+    pop es
+    ret
+
 
 ; TAKES: eax (unsigned number)
 ; RETURNS: si (address of ASCII string)
@@ -637,7 +647,7 @@ disk_read_error:
     db "There was an error with disk reading! Error code: ", 0
 
 linux_cmdline_param:
-    db "console=ttyS0,115200 earlyprintk=serial,ttyS0,115200", 0
+    db "console=ttyS0,115200 console=tty0 rdinit=/init", 0
 
 selected_option:
     dw 0
