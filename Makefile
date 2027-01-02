@@ -32,9 +32,9 @@ $(BUILD)/helios_boot.bin: $(SRC)/assets/helios_boot.bin | $(BUILD)
 		{ echo "Error: Logo exceeds $(LOGO_SIZE) bytes"; rm -f $@; exit 1; }
 	truncate -s $(LOGO_SIZE) $@
 
-$(BUILD)/placeholder_metadata.bin: $(SRC)/PLACEHOLDER_METADATA.asm $(BUILD)/kernel.bin | $(BUILD)
-	$(ASM) -f bin -I $(SRC)/ -DKERNEL_SECTORS=$$(($$(stat -c%s $(BUILD)/kernel.bin) / 512)) $< -o $@
-	@test $$(stat -c%s $@) -le 512 || \
+$(BUILD)/placeholder_metadata.bin: $(SRC)/PLACEHOLDER_METADATA.asm $(BUILD)/kernel.bin $(BUILD)/initramfs.bin | $(BUILD)
+	$(ASM) -f bin -I $(SRC)/ -DKERNEL_SECTORS=$$(($$(stat -c%s $(BUILD)/kernel.bin) / 512)) -DINITRAMFS_SECTORS=$(($(stat -c%s $(BUILD)/initramfs.bin) / 512)) $< -o $@
+	@test $(stat -c%s $@) -le 512 || \
 		{ echo "Error: Kernel metadata exceeds 512 bytes"; rm -f $@; exit 1; }
 	truncate -s 512 $@
 
@@ -42,7 +42,11 @@ $(BUILD)/kernel.bin: $(SRC)/linux_binaries/bzImage | $(BUILD)
 	cp $< $@
 	truncate -s $$((($$(stat -c%s $@) + 511) / 512 * 512)) $@
 
-$(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin
+$(BUILD)/initramfs.bin: $(SRC)/linux_binaries/initramfs.cpio | $(BUILD)
+	cp $< $@
+	truncate -s $((($(stat -c%s $@) + 511) / 512 * 512)) $@
+
+$(BUILD)/helios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin $(BUILD)/initramfs.bin
 	cat $^ > $@
 
 # Dummy disks for testing bootloader detection
@@ -80,7 +84,7 @@ $(BUILD)/stage2-a20-failure.bin: $(SRC)/STAGE_2.asm $(wildcard $(SRC)/*.asm) | $
 		{ echo "Error: Stage 2 exceeds $(STAGE2_SIZE) bytes"; rm -f $@; exit 1; }
 	truncate -s $(STAGE2_SIZE) $@
 
-$(BUILD)/helios-a20-failure.img: $(BUILD)/stage1.bin $(BUILD)/stage2-a20-failure.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin
+$(BUILD)/helios-a20-failure.img: $(BUILD)/stage1.bin $(BUILD)/stage2-a20-failure.bin $(BUILD)/helios_boot.bin $(BUILD)/placeholder_metadata.bin $(BUILD)/kernel.bin $(BUILD)/initramfs.bin
 	cat $^ > $@
 
 demo: $(BUILD)/helios.img $(BUILD)/helios-a20-failure.img

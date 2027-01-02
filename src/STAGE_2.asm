@@ -245,7 +245,7 @@ start:
             pop ds
             jc disk_read_failure
             
-            cmp byte [kernel_metadata + 4], 1 ; Linux
+            cmp byte [kernel_metadata + 8], 1 ; Linux
             jne .kernel_ready
 
             ; Read the first two sectors of the original bzImage
@@ -315,75 +315,12 @@ start:
                 mov eax, edx
                 mov edi, 0x100000
 
-            test eax, eax
-            jz .loaded
-
-            .loop_until_loaded:
-                push eax
-                push edi
-
-                lea si, sector
-                call [print]
-
-                mov eax, [kernel_dap + 8]
-                call number_to_ascii
-                call [print]
-
-                lea si, newline
-                call [print]
-
-                ; Determine how many sectors to read
-                pop edi
-                pop eax
-                push eax
-                push edi
-                cmp eax, 127
-                jbe .count_ready
-                mov eax, 127
-
-                .count_ready:
-                    mov [sectors_on_current_read], ax
-                    mov [kernel_dap + 2], ax
-
-                mov ah, 0x42
-                mov dl, [boot_drive]
-                lea si, kernel_dap
-                push ds
-                int 0x13
-                pop ds
-                jc disk_read_failure
-
-                movzx eax, word [sectors_on_current_read]
-                add dword [kernel_dap + 8], eax
-                adc dword [kernel_dap + 12], 0
-
-                call enableUnreal
-
-                pop edi
-
-                push es
-                mov ax, 0x4000
-                mov es, ax
-                xor si, si
-
-                mov cx, [sectors_on_current_read]
-                shl cx, 7 ; 128 dwords per sector
-
-                .copy:
-                    mov eax, [es:si]
-                    mov [fs:edi], eax
-
-                    add si, 4
-                    add edi, 4
-
-                    loop .copy
-
-                pop es
-
-                pop eax
-                movzx ecx, word [sectors_on_current_read]
-                sub eax, ecx
-                jnz .loop_until_loaded
+            call load_sectors
+            cmp byte [kernel_metadata + 8], 1
+            jne .loaded
+            mov eax, [kernel_metadata + 4]
+            mov edi, INITRAMFS_ADDRESS
+            call load_sectors
 
             .loaded:
                 lea si, loaded_kernel
@@ -464,12 +401,95 @@ disk_read_failure:
 
     jmp halt
 
+load_sectors:
+            test eax, eax
+            jz .done
+
+            .loop_until_loaded:
+                push eax
+                push edi
+
+                lea si, sector
+                call [print]
+
+                mov eax, [kernel_dap + 8]
+                call number_to_ascii
+                call [print]
+
+                lea si, newline
+                call [print]
+
+                ; Determine how many sectors to read
+                pop edi
+                pop eax
+                push eax
+                push edi
+                cmp eax, 127
+                jbe .count_ready
+                mov eax, 127
+
+                .count_ready:
+                    mov [sectors_on_current_read], ax
+                    mov [kernel_dap + 2], ax
+
+                mov ah, 0x42
+                mov dl, [boot_drive]
+                lea si, kernel_dap
+                push ds
+                int 0x13
+                pop ds
+                jc disk_read_failure
+
+                movzx eax, word [sectors_on_current_read]
+                add dword [kernel_dap + 8], eax
+                adc dword [kernel_dap + 12], 0
+
+                call enableUnreal
+
+                pop edi
+
+                push es
+                mov ax, 0x4000
+                mov es, ax
+                xor si, si
+
+                mov cx, [sectors_on_current_read]
+                shl cx, 7 ; 128 dwords per sector
+
+                .copy:
+                    mov eax, [es:si]
+                    mov [fs:edi], eax
+
+                    add si, 4
+                    add edi, 4
+
+                    loop .copy
+
+                pop es
+
+                pop eax
+                movzx ecx, word [sectors_on_current_read]
+                sub eax, ecx
+                jnz .loop_until_loaded
+
+    .done:
+        ret
+
 init_linux_boot_params:
     ; LINUX BOOT PARAMS STUFF
     push es
     mov ax, 0x9000
     mov es, ax ; The segment boot params would be in
 
+    cmp byte [kernel_metadata + 8], 1
+    jne .no_initramfs
+    mov eax, [kernel_metadata + 4]
+    test eax, eax
+    jz .no_initramfs
+    shl eax, 9
+    mov dword [es:0x218], INITRAMFS_ADDRESS
+    mov dword [es:0x21C], eax
+    .no_initramfs:
     mov byte [es:0x210], 0xFF ; Unregistered bootloader
     mov dword [es:0x228], linux_cmdline_param ; Give it this
 
@@ -700,7 +720,7 @@ chainload_dap:
     dq 0
 
 kernel_metadata:
-    times 512 db 0 ; First 4 bytes can be the size in sectors, the next byte can be the type of kernel (Atlas, my LFS whenever I make that, or other), then the rest can be the name of it until a null terminator (0 byte)
+    times 512 db 0 ; Kernel sectors, initramfs sectors, type byte, name
 bootloader_check_buffer:
     times 512 db 0
 bootable_disk_count:

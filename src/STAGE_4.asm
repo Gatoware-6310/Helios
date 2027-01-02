@@ -71,7 +71,7 @@ LONG_MODE:
         call print64 ; And print it
 
 
-        mov al, [kernel_metadata + 4]
+        mov al, [kernel_metadata + 8]
         cmp al, 0 ; Atlas
         je .atlas
         cmp al, 1 ; My LFS
@@ -116,7 +116,7 @@ LONG_MODE:
         call text_width
         mov rbx, rax
 
-        lea rdi, [kernel_metadata + 5] ; The kernel name
+        lea rdi, [kernel_metadata + 9] ; The kernel name
         call text_width
         add rax, rbx
 
@@ -129,7 +129,7 @@ LONG_MODE:
 
         lea rdi, name
         call print64
-        lea rdi, [kernel_metadata + 5]
+        lea rdi, [kernel_metadata + 9]
         call print64
 
         .loop:
